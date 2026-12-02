@@ -38,7 +38,6 @@ Route::prefix('dashboard')
 
 
 Route::prefix('movies')->middleware('throttle:api')->controller(MovieController::class)->group(function () {
-    Route::get('/latest', 'latest');
     Route::get('/timecodes', 'withTimecodes');
 });
 

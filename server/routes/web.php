@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\MovieController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -13,7 +14,7 @@ Route::controller(AuthController::class)->group(function () {
 });
 
 // Public routes
-Route::get('/', fn() => Inertia::render('index'))->name('login');
+Route::get('/', [HomeController::class, 'index'])->name('login');
 Route::get('/faq', fn() => Inertia::render('faq'));
 Route::get('/privacy', fn() => Inertia::render('privacy'));
 Route::prefix('movies')->controller(MovieController::class)->group(function () {

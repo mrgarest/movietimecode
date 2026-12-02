@@ -6,6 +6,7 @@ import { DateTime } from "luxon";
 import NotFoundPage from "../not-found";
 import MovieTimecode from "@/components/movies/MovieTimecode";
 import { MetaTag } from "@/components/MetaTag";
+import { MovieJsonLd } from "@/components/movies/MovieJsonLd";
 import { LegalAgeLink } from "@/components/LegalAgeLink";
 import { TrailerModal, useTrailerModal } from "@/components/TrailerModal";
 import { PlayButton } from "@/components/PlayButton";
@@ -33,6 +34,7 @@ export default function MovieDetailPage({ movie }: Props) {
             })}
             image={movie.poster_url || undefined}
         />
+        <MovieJsonLd movie={movie} />
         <div className="space-y-6">
             <div className="w-full max-w-4xl mx-auto px-4">
                 <div className="flex flex-col md:flex-row gap-6">

@@ -36,6 +36,7 @@ lerna-debug.log*
 /server/public/hot
 /server/public/storage
 /server/public/google*
+/server/public/sitemap.xml
 /server/storage/*.key
 /server/storage/pail
 /server/vendor

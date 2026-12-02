@@ -221,17 +221,6 @@ class MovieController extends Controller
     }
 
     /**
-     * Movie latest.
-     */
-    public function latest(MovieService $movieService)
-    {
-        return new SuccessResource([
-            'checked' => MovieCardResource::collection($movieService->latestChecked(limit: 15)),
-            'timecodes' => MovieCardResource::collection($movieService->latestWithTimecodes(limit: 10)['items'])
-        ]);
-    }
-
-    /**
      * List of movies with timecodes.
      */
     public function withTimecodes(Request $request, MovieService $movieService)

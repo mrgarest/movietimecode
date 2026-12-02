@@ -45,6 +45,7 @@ class GenerateSitemap extends Command
 
         // Dynamic Movie Pages
         Movie::select(['id', 'tmdb_id', 'updated_at'])
+            ->whereHas('timecodes')
             ->orderByDesc('created_at')
             ->limit(1000)
             ->get()

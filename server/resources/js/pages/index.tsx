@@ -4,9 +4,8 @@ import MovieLatestCarousel from "@/components/movies/MovieLatestCarousel";
 import MovieSearch from "@/components/movies/MovieSearch";
 import { Accordion, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { FaqItem } from "@/types/faq";
-import { MovieImportResponse, MovieLatestResponse, MovieSearchItem } from "@/types/movie";
-import { ApiError, fetchApi } from "@/utils/fetch";
-import { useQuery } from "@tanstack/react-query";
+import { MovieCard, MovieImportResponse, MovieSearchItem } from "@/types/movie";
+import { fetchApi } from "@/utils/fetch";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, router } from '@inertiajs/react'
@@ -18,19 +17,17 @@ import { EventType } from "@/enums/event";
 import RateDialog from "@/components/RateDialog";
 import { useRateStore } from "@/store/useRateStore";
 
-export default function HomePage() {
+interface Props {
+    latestChecked: MovieCard[];
+    latestTimecodes: MovieCard[];
+}
+
+export default function HomePage({ latestChecked, latestTimecodes }: Props) {
     const { t } = useTranslation();
     const [isSpinner, setSpinner] = useState<boolean>(false);
     // The movie that will be opened after the rate dialog is closed
     const [pendingMovie, setPendingMovie] = useState<MovieSearchItem | null>(null);
     const { incrementMovieSearchCount, setDialogShown, shouldShowDialog } = useRateStore();
-
-    // Request for the latest movies
-    const { data, isLoading, isError, error } = useQuery<MovieLatestResponse, ApiError>({
-        queryKey: ['movies-latest'],
-        queryFn: () => fetchApi<MovieLatestResponse>('/api/movies/latest'),
-        staleTime: 1000 * 60 * 5,
-    });
 
     /**
      * Handles the selected movie. If it is time to ask for a rating, shows the rate dialog first.
@@ -163,14 +160,12 @@ export default function HomePage() {
             <MovieLatestCarousel
                 loop
                 autoplay
-                isLoading={isLoading}
                 title={t('latestCheckedMovies')}
-                movies={data?.checked ?? []} />
+                movies={latestChecked} />
             <MovieLatestCarousel
                 seeMoreUrl="/movies/timecodes"
-                isLoading={isLoading}
                 title={t('latestAddedTimecodes')}
-                movies={data?.timecodes ?? []} />
+                movies={latestTimecodes} />
         </div>
         <div className="pt-4 sm:py-5">
             <div className="mb-2 sm:mb-4 text-xl sm:text-3xl font-bold sm:text-center px-4">{t('frequentlAskedQuestion')}</div>
