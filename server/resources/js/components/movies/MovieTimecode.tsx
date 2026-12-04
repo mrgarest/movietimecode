@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { TimecodeAuthor, TimecodeAuthorsResponse, TimecodeResponse, TimecodeSegment } from "@/types/timecode";
 import { TimecodeTag } from "@/enums/timecode";
 import { secondsToTime } from "@/utils/format";
@@ -10,14 +10,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TwitchContentClassification } from "@/enums/twitch";
 import { Check } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
+import { PostCommand } from "@/enums/post-command";
+import { postCommand } from "@/utils/post-command";
+import { useExtensionInstalled } from "@/hooks/useExtensionInstalled";
 
 interface RootProps {
     movieId: number;
+    tmdbId: number;
+    title: string;
+    year: number | null;
 };
 
-export default function MovieTimecode({ movieId }: RootProps) {
+export default function MovieTimecode({ movieId, tmdbId, title, year }: RootProps) {
     const { t } = useTranslation();
     const [selectedAuthor, setSelectedAuthor] = useState<TimecodeAuthor | null>(null);
+    const isExtensionInstalled = useExtensionInstalled();
 
     // Timecode authors
     const { data: authorsData, isLoading: isAuthorsLoading } = useQuery<TimecodeAuthorsResponse, ApiError>({
@@ -41,6 +48,14 @@ export default function MovieTimecode({ movieId }: RootProps) {
         enabled: !!selectedAuthor?.timecode.id
     });
     const segments = timecodeData?.segments ?? [];
+
+    /**
+     * Opens the editor for adding a new timecode in the extension.
+     */
+    const handleOpenNewEditor = () => postCommand({
+        command: PostCommand.ADD_TIMECODE,
+        payload: { tmdb_id: tmdbId, title, ...(year != null ? { year } : {}) }
+    });
 
     return (<>
         <div className="space-y-2">
@@ -67,7 +82,20 @@ export default function MovieTimecode({ movieId }: RootProps) {
                 </div>}
             </>}
 
-            {!isAuthorsLoading && !isTimecodesLoading && (segments.length == 0 || authors.length == 0) && <p className="text-sm text-foreground">{t(authors.length == 0 ? 'noOneHasAddedTimecodes' : 'authorNotedTimecodesNotRequired')}</p>}
+            {!isAuthorsLoading && !isTimecodesLoading && (segments.length == 0 || authors.length == 0) && <p className="text-sm text-foreground">{authors.length == 0
+                ? <Trans
+                    i18nKey="noOneHasAddedTimecodes"
+                    components={{
+                        extension: isExtensionInstalled ? <button
+                            type="button"
+                            onClick={handleOpenNewEditor}
+                            className="text-link cursor-pointer" /> : <a
+                            href="https://chromewebstore.google.com/detail/oicfghfgplgplodmidellkbfoachacjb?utm_source=movietimecode"
+                            target="_blank"
+                            rel="noopener"
+                            className="text-link" />
+                    }} />
+                : t('authorNotedTimecodesNotRequired')}</p>}
         </div>
 
         {(isAuthorsLoading || isTimecodesLoading) && <div className="space-y-2">

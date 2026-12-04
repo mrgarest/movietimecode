@@ -8,7 +8,8 @@ import { ServerResponse } from "@/types/response";
 import { useUserStore } from "@/store/useUserStore";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import { formatDate } from "@/utils/format";
-import { isExtensionReadyForMessages, postCommand } from "@/utils/post-command";
+import { postCommand } from "@/utils/post-command";
+import { useExtensionInstalled } from "@/hooks/useExtensionInstalled";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Ellipsis, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -26,6 +27,7 @@ interface TimecodeResponse extends ServerResponse {
         };
         movie: {
             id: number;
+            tmdb_id: number;
             release_year: number;
             title: string;
             poster_url: string | null;
@@ -42,7 +44,7 @@ export default function TimecodePage() {
     const { i18n, t } = useTranslation();
     const { ref, inView } = useInView();
     const { logout } = useUserStore();
-    const [isReadyForMessages, setReadyForMessages] = useState<boolean | undefined>(undefined);
+    const isExtensionInstalled = useExtensionInstalled();
     const [isSpinnerFullScreen, setSpinnerFullScreen] = useState<boolean>(false);
     const [isDeletedOpen, setDeletedOpen] = useState<boolean>(false);
     const [isExtensionNotReadyDialogOpen, setExtensionNotReadyDialogOpen] = useState<boolean>(false);
@@ -78,25 +80,13 @@ export default function TimecodePage() {
      * If the extension is available, it allows you to go to the timecode editor.
      * @param id timecode id
      */
-    const handleOpenInEditor = async (id: number) => {
-        if (isReadyForMessages === false) {
+    const handleOpenInEditor = (id: number) => {
+        if (!isExtensionInstalled) {
             setExtensionNotReadyDialogOpen(true);
             return;
         }
-        setSpinnerFullScreen(true);
-        if (isReadyForMessages === undefined) {
-            const isReady = await isExtensionReadyForMessages();
-            setReadyForMessages(isReady);
-            if (!isReady) {
-                setSpinnerFullScreen(false);
-                setExtensionNotReadyDialogOpen(true);
-                return;
-            }
-        }
 
-        postCommand({ command: PostCommand.OPEN_TIMECODE_EDITOR, payload: { id } });
-
-        setSpinnerFullScreen(false);
+        postCommand({ command: PostCommand.EDIT_TIMECODE, payload: { id } });
     };
 
     /**
@@ -190,6 +180,7 @@ export default function TimecodePage() {
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild><Ellipsis className="cursor-pointer text-muted-foreground hover:text-foreground duration-300" /></DropdownMenuTrigger>
                             <DropdownMenuContent>
+                                <DropdownMenuItem asChild><a href={`/movies/${item.movie.tmdb_id}`} target="_blank" rel="noopener">{t('openOnSite')}</a></DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => handleOpenInEditor(item.id)}>{t('openInEditor')}</DropdownMenuItem>
                                 {item.is_deleted && <DropdownMenuItem
                                     className="text-red-500"

@@ -4,7 +4,6 @@ export enum PostMessageSource {
 }
 
 export enum PostCommand {
-    PING = "PING",
-    PONG = "PONG",
-    OPEN_TIMECODE_EDITOR = "OPEN_TIMECODE_EDITOR"
+    EDIT_TIMECODE = "EDIT_TIMECODE",
+    ADD_TIMECODE = "ADD_TIMECODE"
 }

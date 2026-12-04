@@ -125,7 +125,7 @@ p {
 }
 
 .text-link {
-    @apply text-primary hover:text-primary/70 duration-300 underline;
+    @apply text-primary hover:text-primary/70 duration-300 underline underline-offset-2;
 }
 
 /*-------------------- legal --------------------*/

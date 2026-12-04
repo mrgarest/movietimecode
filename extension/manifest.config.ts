@@ -36,9 +36,7 @@ export default function getManifest() {
     host_permissions: [`${baseUrl}/*`, ...config.hostPermissions.caesura],
     content_scripts: [
       {
-        matches: [
-          ...config.hostPermissions.caesura,
-        ],
+        matches: [...config.hostPermissions.caesura],
         js: ["assets/caesura.js"],
         css: ["assets/content.css"],
         run_at: "document_start",
@@ -53,8 +51,8 @@ export default function getManifest() {
       },
       {
         matches: [
-          `${baseUrl}/dashboard*`,
-          ...(config.debug === true ? ["*://localhost/dashboard*"] : []),
+          `${baseUrl}/*`,
+          ...(config.debug === true ? ["*://localhost/*"] : []),
         ],
         js: ["assets/post-command.js"],
         run_at: "document_start",

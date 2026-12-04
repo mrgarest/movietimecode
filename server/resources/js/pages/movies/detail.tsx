@@ -145,7 +145,11 @@ export default function MovieDetailPage({ movie }: Props) {
             </div>
             <div className="w-full md:max-w-2xl mx-auto px-4 space-y-4">
                 <div className="md:hidden border-t border-border" />
-                <MovieTimecode movieId={movie.id} />
+                <MovieTimecode
+                    movieId={movie.id}
+                    tmdbId={movie.tmdb_id}
+                    title={movie.title ?? movie.original_title}
+                    year={movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : null} />
                 {(movie.overview || movie.genres) && <div className="space-y-2 border-t border-border pt-4">
                     <div className="text-lg md:text-xl text-foreground font-bold">{t('description')}</div>
                     {movie.overview && <p className="text-sm text-foreground leading-relaxed">{movie.overview}</p>}

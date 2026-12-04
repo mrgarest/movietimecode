@@ -65,6 +65,7 @@
     "used": "Використано",
     "delete": "Видалити",
     "forceDelete": "Примусово видалити",
+    "openOnSite": "Відкрити на сайті",
     "openInEditor": "Відкрити в редакторі",
     "openOnTwitch": "Відкрити на Twitch",
     "areYouSure": "Ви впевнені?",
@@ -89,7 +90,7 @@
     "movieDuration": "Тривалість фільму",
     "recommendation": "Рекомендація",
     "selectAuthor": "Оберіть автора...",
-    "noOneHasAddedTimecodes": "Ніхто ще не додав таймкоди для цього фільму. Ви може бути першим, хто додасть їх за допомогою розширення.",
+    "noOneHasAddedTimecodes": "Ніхто ще не додав таймкоди для цього фільму. Ви можете бути першим, хто додасть їх <extension>за допомогою розширення</extension>.",
     "authorNotedTimecodesNotRequired": "Автор зазначив, що для цього фільму таймкоди не потрібні.",
     "twitchContentClassification": "Класифікація контенту для Twitch",
     "twitchContentClassificationOptions": {
