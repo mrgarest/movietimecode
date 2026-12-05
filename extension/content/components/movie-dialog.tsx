@@ -170,7 +170,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
                         </div>
                     </>}
                     {step == 1 && author && timecode && <>
-                        <div className="mt-info-grid mt:grid mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
+                        <div className="mt-info-grid mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
                             <div>{i18n.t('author')}</div>
                             <div>{author.user.username}</div>
                             <div>{i18n.t(author.timecode.segment_count > 0 ? 'timecodes_many' : 'timecodes')}</div>
@@ -186,7 +186,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
 
                         {timecode.content_classifications && timecode.content_classifications.length > 0 && <>
                             <div className="mt:text-base mt:font-bold mt:text-foreground mt:border-t mt:border-border mt:mt-2 mt:mb-1 mt:pt-2">{i18n.t('twitchContentClassification')}</div>
-                            <div className="mt-info-grid mt:grid mt:grid mt:grid-cols-[auto_1fr] mt:gap-2 mt:text-sm mt:text-foreground">
+                            <div className="mt-info-grid mt:grid mt:grid-cols-[auto_1fr] mt:gap-2 mt:text-sm mt:text-foreground">
                                 <ContentClassificationItem
                                     contentClassifications={timecode.content_classifications}
                                     type={TwitchContentClassification.POLITICS_AND_SENSITIVE_SOCIAL_ISSUES}

@@ -11,9 +11,11 @@ type ServerCommand =
 
 type ServerMessage = ServerCommand & { source: PostMessageSource.SERVER };
 
-// Marks the page with the extension version so the website can synchronously detect the installed extension
-document.documentElement.dataset.movietimecodeExtension =
-  chrome.runtime.getManifest().version;
+// Marks the page with the extension version so the website can synchronously detect the installed extension.
+if (document.documentElement instanceof HTMLElement) {
+  document.documentElement.dataset.movietimecodeExtension =
+    chrome.runtime.getManifest().version;
+}
 
 /**
  * Opens the editor of an existing timecode.

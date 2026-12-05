@@ -121,7 +121,7 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
 
                 {movieCheck.imdb?.content_ratings && <div className="mt:border-t mt:border-border">
                     <div className="mt:text-base mt:font-bold mt:text-foreground mt:my-3">{i18n.t('imdbContentRating')}</div>
-                    <div className="mt:grid mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
+                    <div className="mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
                         <ContentRating
                             id={movieCheck.imdb.id}
                             contentId={ImdbContentRatingId.nudity}
