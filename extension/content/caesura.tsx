@@ -332,7 +332,7 @@ async function handleChatbot() {
  * @param e Message event object (MessageEvent).
  */
 function handleMessage(e: MessageEvent) {
-    if (e.data.event === undefined) return;
+    if (typeof e.data !== "object" || e.data === null || e.data.event === undefined) return;
     switch (e.data.event) {
         case "time":
             currentMovieTime = parseInt(e.data.time || "0");

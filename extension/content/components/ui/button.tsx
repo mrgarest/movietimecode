@@ -29,6 +29,7 @@ function Button({
     disabled = false,
     onClick,
     onKeyDown,
+    onMouseDown,
     ...props
 }: React.ComponentProps<"div"> &
     VariantProps<typeof buttonVariants> & {
@@ -46,6 +47,12 @@ function Button({
         }
     };
 
+    // Prevents the button from taking focus on mouse click.
+    const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+        onMouseDown?.(e);
+        e.preventDefault();
+    };
+
     return (
         <Comp
             role="button"
@@ -57,6 +64,7 @@ function Button({
             className={cn(buttonVariants({ variant, size }), disabled && "mt-disabled", className)}
             onClick={disabled ? undefined : onClick}
             onKeyDown={handleKeyDown}
+            onMouseDown={handleMouseDown}
             {...props}
         />
     );
