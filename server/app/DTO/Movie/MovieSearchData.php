@@ -8,7 +8,7 @@ use Carbon\Carbon;
 class MovieSearchData
 {
     public function __construct(
-        public int $tmdbId,
+        public ?int $tmdbId,
         public int $releaseYear,
         public string $title,
         public string $originalTitle,
@@ -17,6 +17,7 @@ class MovieSearchData
         public ?int $timecodeId = null,
         public ?float $ratingImdb = null,
         public ?string $trailer = null,
+        public ?string $slug = null,
     ) {}
 
     public static function fromTmdb(array $data): self
@@ -37,7 +38,7 @@ class MovieSearchData
     {
         return new self(
             id: $data['id'] ?? null,
-            tmdbId: $data['tmdb_id'],
+            tmdbId: $data['tmdb_id'] ?? null,
             ratingImdb: $data['rating_imdb'] ?? null,
             timecodeId: $data['timecode_id'] ?? null,
             releaseYear: $data['release_year'],
@@ -45,6 +46,7 @@ class MovieSearchData
             originalTitle: $data['original_title'],
             posterUrl: $data['poster_url'] ?? null,
             trailer: $data['trailer'] ?? null,
+            slug: $data['slug'] ?? null,
         );
     }
 
@@ -52,6 +54,7 @@ class MovieSearchData
     {
         return [
             'id' => $this->id,
+            'slug' => $this->slug,
             'tmdb_id' => $this->tmdbId,
             'rating_imdb' => $this->ratingImdb,
             'timecode_id' => $this->timecodeId,

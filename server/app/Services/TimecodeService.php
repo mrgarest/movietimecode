@@ -12,6 +12,7 @@ use App\DTO\Timecode\TimecodeData;
 use App\DTO\Timecode\TimecodeEditorData;
 use App\DTO\Timecode\TimecodeSegmentData;
 use App\Exceptions\ApiException;
+use App\Models\Movie;
 use App\Models\MovieTimecode;
 use App\Models\MovieTimecodeSegment;
 use App\Models\MovieTimecodeTwitchContentClassification;
@@ -105,17 +106,11 @@ class TimecodeService
      * Adds new timecodes to the database under a specific user if they have not previously added them to a specific movie.
      *
      * @param TimecodeEditData $data
-     * @param int $tmdbId
+     * @param Movie $movie
      * @param User $user
-     * @param MovieService $movieService
      */
-    public function new(TimecodeEditData $data, int $tmdbId, User $user, MovieService $movieService)
+    public function new(TimecodeEditData $data, Movie $movie, User $user)
     {
-        // Get the movie model
-        $movie = $movieService->getOrImport($tmdbId);
-
-        if (!$movie) throw ApiException::notFound();
-
         // If timecodes have already been added earlier by this user, we return an error. 
         $existingTimecode = MovieTimecode::withTrashed()
             ->userId($user->id)

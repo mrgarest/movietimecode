@@ -43,7 +43,7 @@ export default function MyTimecodesPage() {
         // The user id keeps one account's list from showing up after logging in with another
         queryKey: ["user.timecodes.infinite", userId],
         queryFn: async ({ pageParam }) => {
-            const url = new URL("/api/v2/user/timecodes", config.baseUrl);
+            const url = new URL("/api/v3/user/timecodes", config.baseUrl);
             url.searchParams.set("page", String(pageParam));
             const response = await fetchBackground<UserTimecodesResponse>(url.toString());
 
@@ -102,7 +102,7 @@ export default function MyTimecodesPage() {
                             </div>
                             <div className="flex items-center gap-1">
                                 <Button size="icon" variant="ghost" className="size-8" title={i18n.t("openOnSite")}
-                                    onClick={() => goToTab({ url: `${config.baseUrl}/movies/${timecode.movie.tmdb_id}` })}>
+                                    onClick={() => goToTab({ url: `${config.baseUrl}/movies/${timecode.movie.slug}` })}>
                                     <ExternalLink />
                                 </Button>
                                 <Button size="icon" variant="ghost" className="size-8" title={i18n.t("edit")}

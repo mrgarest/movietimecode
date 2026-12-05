@@ -41,7 +41,7 @@ readonly class EventLogData
     private static function handleCheckMovie(Event $event, string $langCode): array
     {
         return [
-            'value' => $event->movie?->tmdb_id,
+            'value' => $event->movie?->id,
             'description' => self::resolveMovieTitle($event->movie?->translations, $langCode),
         ];
     }
@@ -49,7 +49,7 @@ readonly class EventLogData
     private static function handleTimecodeUsed(Event $event, string $langCode): array
     {
         return [
-            'value' => $event->movie?->tmdb_id,
+            'value' => $event->movie?->id,
             'description' => self::resolveMovieTitle($event->timecode?->movie?->translations, $langCode),
         ];
     }

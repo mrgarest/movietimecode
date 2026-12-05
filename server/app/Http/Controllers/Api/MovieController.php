@@ -15,6 +15,7 @@ use App\Http\Resources\Movie\MovieDetailResource;
 use App\Http\Resources\Movie\MoviePreviewResource;
 use App\Http\Resources\Movie\MovieSearchResource;
 use App\Http\Resources\SuccessResource;
+use App\Models\Movie;
 use App\Services\CompanyService;
 use App\Services\IMDB\ImdbService;
 use App\Services\MovieSanctionService;
@@ -35,6 +36,20 @@ class MovieController extends Controller
      */
     public function search(Request $request)
     {
+        return $this->searchResponse($request, ['movieId']);
+    }
+
+    /**
+     * Search for movies by title (the movie ID is returned only with "with=movieId").
+     * @deprecated used by old versions of the extension (API v2)
+     */
+    public function searchLegacy(Request $request)
+    {
+        return $this->searchResponse($request);
+    }
+
+    private function searchResponse(Request $request, array $alwaysWith = []): SuccessResource
+    {
         $validated = $request->validate([
             'q' => 'required|string',
             'page' => 'nullable|integer',
@@ -43,6 +58,7 @@ class MovieController extends Controller
         ]);
 
         $with = $request->filled('with') ? explode(',', $validated['with']) : [];
+        $with = array_values(array_unique(array_merge($with, $alwaysWith)));
         MovieSearchResource::setWith($with);
 
         return new SuccessResource([
@@ -76,16 +92,16 @@ class MovieController extends Controller
     }
 
     /**
-     * Movie import.
+     * Movie import by TMDB ID: the entry point for movies from the TMDB search.
      */
     public function import(
         Request $request,
-        int $movieId,
+        int $tmdbId,
         MovieService $movieService,
     ) {
         // Get the movie model
         $movie = $movieService->getOrImport(
-            tmdbId: $movieId,
+            tmdbId: $tmdbId,
             ip: RequestManager::getIp($request)
         );
 
@@ -93,30 +109,48 @@ class MovieController extends Controller
 
         return new SuccessResource([
             'id' => $movie->id,
-            'tmdb_id' => (int) $movieId
+            'slug' => $movie->slug,
+            'tmdb_id' => $movie->tmdb_id
         ]);
     }
 
     /**
      * Movie check.
      */
-    public function check(
-        Request $request,
-        int $movieId,
+    public function check(int $movieId, MovieService $movieService)
+    {
+        $movie = $movieService->getById($movieId);
+        if (!$movie) throw ApiException::notFound();
+
+        return app()->call([$this, 'checkResource'], ['movie' => $movie]);
+    }
+
+    /**
+     * Movie check by TMDB ID (with import).
+     * @deprecated used by old versions of the extension (API v2)
+     */
+    public function checkByTmdb(Request $request, int $tmdbId, MovieService $movieService)
+    {
+        $movie = $movieService->getOrImport(
+            tmdbId: $tmdbId,
+            ip: RequestManager::getIp($request)
+        );
+        if (!$movie) throw ApiException::notFound();
+
+        return app()->call([$this, 'checkResource'], ['movie' => $movie]);
+    }
+
+    /**
+     * Collects the movie check data.
+     */
+    public function checkResource(
+        Movie $movie,
         MovieService $movieService,
         MovieSanctionService $sanctionService,
         TimecodeService $timecodeService,
         CompanyService $companyService,
         ImdbService $imdbService
-    ) {
-        // Get the movie model
-        $movie = $movieService->getOrImport(
-            tmdbId: $movieId,
-            ip: RequestManager::getIp($request)
-        );
-
-        if (!$movie) throw ApiException::notFound();
-
+    ): MovieCheckResource {
         // Get the count of bans/strikes
         $sanctionCounts = $sanctionService->getCounts($movie->id);
 
@@ -147,7 +181,6 @@ class MovieController extends Controller
         if (!empty($refreshMovieDataTypes)) RefreshMovieDataService::dispatch($movie->id, $refreshMovieDataTypes);
 
         return new MovieCheckResource([
-            'tmdb_id' => (int) $movieId,
             'movie' => $movie,
             'productions' => $productions,
             'distributors' => $distributors,
@@ -164,7 +197,7 @@ class MovieController extends Controller
      */
     public function details(
         Request $request,
-        int $movieId,
+        int $tmdbId,
         MovieService $movieService,
         MovieSanctionService $sanctionService,
         CompanyService $companyService,
@@ -172,7 +205,7 @@ class MovieController extends Controller
     ) {
         // Get the movie model
         $movie = $movieService->getOrImport(
-            tmdbId: $movieId,
+            tmdbId: $tmdbId,
             ip: RequestManager::getIp($request)
         );
 
@@ -208,7 +241,6 @@ class MovieController extends Controller
         if (!empty($refreshMovieDataTypes)) RefreshMovieDataService::dispatch($movie->id, $refreshMovieDataTypes);
 
         return new MovieDetailResource([
-            'tmdb_id' => (int) $movieId,
             'movie' => $movie,
             'translation' => $translation,
             'originalTranslation' => $originalTranslation,

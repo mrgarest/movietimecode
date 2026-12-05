@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Helpers\Language;
-use App\Cache\SeoCacheKey;
+use App\Cache\MovieCacheKey;
 use App\Clients\TmdbClient;
 use App\Models\MovieTranslation;
 use Illuminate\Bus\Queueable;
@@ -48,6 +48,6 @@ class AddVideosToMovie implements ShouldQueue
             }
         }
 
-        if ($updated) Cache::forget(SeoCacheKey::movie($this->tmdbId));
+        if ($updated) Cache::forget(MovieCacheKey::translations($this->movieId));
     }
 }

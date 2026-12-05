@@ -7,6 +7,7 @@ export interface MovieSearchResponse extends ServerResponse {
 
 export interface MovieSearchItem {
   id?: number | null;
+  slug?: string | null;
   tmdb_id: number;
   timecode_id?: number | null;
   release_year: number | null;
@@ -15,9 +16,15 @@ export interface MovieSearchItem {
   poster_url: string | null;
 }
 
+export interface MovieImportResponse extends ServerResponse {
+  id: number;
+  slug: string;
+  tmdb_id: number;
+}
+
 export interface MovieCheckResponse extends ServerResponse {
   id: number;
-  tmdb_id: number;
+  slug: string;
   release: {
     hazard: boolean;
     release_date: string;

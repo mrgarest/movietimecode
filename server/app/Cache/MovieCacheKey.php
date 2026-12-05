@@ -28,6 +28,11 @@ class MovieCacheKey
         return  self::ROT . 'id.' . $id;
     }
 
+    public static function slug(string $slug): string
+    {
+        return  self::ROT . 'slug.' . md5($slug);
+    }
+
     public static function translations(int $id): string
     {
         return  self::ROT . 'translations.' . $id;

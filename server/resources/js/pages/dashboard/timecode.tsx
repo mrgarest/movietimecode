@@ -27,7 +27,7 @@ interface TimecodeResponse extends ServerResponse {
         };
         movie: {
             id: number;
-            tmdb_id: number;
+            slug: string;
             release_year: number;
             title: string;
             poster_url: string | null;
@@ -107,7 +107,7 @@ export default function TimecodePage() {
         setSpinnerFullScreen(true);
 
         try {
-            const response = await fetchApi<ServerResponse>(`/api/v2/timecodes/${deleteData.id}?force=${deleteData.force}`, { method: "DELETE" });
+            const response = await fetchApi<ServerResponse>(`/api/v3/timecodes/${deleteData.id}?force=${deleteData.force}`, { method: "DELETE" });
 
             if (response.success) return;
 
@@ -180,7 +180,7 @@ export default function TimecodePage() {
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild><Ellipsis className="cursor-pointer text-muted-foreground hover:text-foreground duration-300" /></DropdownMenuTrigger>
                             <DropdownMenuContent>
-                                <DropdownMenuItem asChild><a href={`/movies/${item.movie.tmdb_id}`} target="_blank" rel="noopener">{t('openOnSite')}</a></DropdownMenuItem>
+                                <DropdownMenuItem asChild><a href={`/movies/${item.movie.slug}`} target="_blank" rel="noopener">{t('openOnSite')}</a></DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => handleOpenInEditor(item.id)}>{t('openInEditor')}</DropdownMenuItem>
                                 {item.is_deleted && <DropdownMenuItem
                                     className="text-red-500"

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\MovieCompanyRole;
 use App\Enums\RefreshMovieDataType;
 use App\DTO\Movie\MovieListFilterData;
-use App\Helpers\RequestManager;
 use App\Http\Resources\Movie\MovieCardResource;
 use App\Http\Resources\Movie\MovieDetailResource;
 use App\Services\CompanyService;
@@ -21,20 +20,22 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class MovieController extends Controller
 {
     public function detail(
-        Request $request,
-        int $movieId,
+        string $slug,
         MovieService $movieService,
         MovieSanctionService $sanctionService,
         CompanyService $companyService,
         GenreService $genreService,
         ImdbService $imdbService
     ) {
-        $movie = $movieService->getOrImport(
-            tmdbId: $movieId,
-            ip: RequestManager::getIp($request),
-            import: false
-        );
+        // Legacy URL with the TMDB ID (/movies/850165): a permanent redirect to the slug
+        if (ctype_digit($slug)) {
+            $movie = $movieService->getOrImport(tmdbId: (int) $slug, import: false);
+            if (!$movie) throw new NotFoundHttpException();
 
+            return redirect("/movies/{$movie->slug}", 301);
+        }
+
+        $movie = $movieService->getBySlug($slug);
         if (!$movie) throw new NotFoundHttpException();
 
         $translation = $movieService->getTranslation($movie);
@@ -71,7 +72,6 @@ class MovieController extends Controller
 
         return Inertia::render('movies/detail', [
             'movie' => new MovieDetailResource([
-                'tmdb_id' => (int) $movieId,
                 'movie' => $movie,
                 'translation' => $translation,
                 'originalTranslation' => $originalTranslation,

@@ -1,7 +1,7 @@
 import { ImdbContentRating, MovieCheckResponse, MovieCheckCompany, MovieSearchItem } from "@/types/movie";
 import { useEffect, useState } from "react";
 import config from "config";
-import { fetchBackground } from "@/utils/fetch";
+import { fetchBackground, resolveMovieId } from "@/utils/fetch";
 import { ImdbContentRatingId } from "@/enums/imdb";
 import i18n from "@/lib/i18n";
 import { event } from "@/utils/event";
@@ -32,8 +32,11 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
         onLoading(true);
         setIsLoading(true);
         try {
-            const response = await fetchBackground<MovieCheckResponse>(`${config.baseUrl}/api/v2/movies/${movie.tmdb_id}/check`);
-            if (response.success) {
+            const movieId = await resolveMovieId(movie);
+            const response = movieId
+                ? await fetchBackground<MovieCheckResponse>(`${config.baseUrl}/api/v3/movies/${movieId}/check`)
+                : null;
+            if (response?.success) {
                 setMovieCheck(response);
                 event(EventType.CHECK_MOVIE, response.id);
                 incrementUsage("movieChecksCount");
@@ -66,10 +69,10 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                     <span className="mt:text-xl mt:text-foreground mt:font-semibold">{movie.title ? movie.title : movie.original_title}</span>
                     {movie.title != null && <h2 className="mt:text-sm mt:text-muted mt:font-medium">{movie.original_title}</h2>}
                 </div>
-                <Copy onClick={() => copy(`${config.baseUrl}/movies/${movie.tmdb_id}`)} strokeWidth={2.5} className="mt-button-ico mt:absolute mt:right-6 mt:bottom-4" />
+                <Copy onClick={() => copy(`${config.baseUrl}/movies/${movieCheck.slug}`)} strokeWidth={2.5} className="mt-button-ico mt:absolute mt:right-6 mt:bottom-4" />
             </div>
             <div className="mt:flex mt:flex-col mt:gap-4 mt:pb-6 mt:px-6 mt:overflow-auto">
-                <div className="mt:grid mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
+                <div className="mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
                     <div>{i18n.t("releaseDate")}</div>
                     <div className={cn(movieCheck.release?.hazard == true && "mt:text-destructive")}>{movieCheck.release ?
                         DateTime.fromISO(movieCheck.release.release_date)

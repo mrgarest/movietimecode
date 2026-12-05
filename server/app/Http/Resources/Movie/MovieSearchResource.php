@@ -34,6 +34,7 @@ class MovieSearchResource extends JsonResource
         return [
             'id' => $this->when(in_array('movieId', $with), $this->resource->id),
             'tmdb_id' => $this->resource->tmdbId,
+            'slug' => $this->when(in_array('movieId', $with), $this->resource->slug),
             'timecode_id' => $this->when(in_array('timecodeId', $with), $this->resource->timecodeId),
             'release_year' => $this->resource->releaseYear,
             'title' => $this->resource->title,

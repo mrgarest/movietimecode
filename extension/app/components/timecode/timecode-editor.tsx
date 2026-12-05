@@ -1,4 +1,4 @@
-import { fetchBackground } from "@/utils/fetch";
+import { fetchBackground, resolveMovieId } from "@/utils/fetch";
 import config from "config";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/app/components/ui/button";
@@ -74,7 +74,7 @@ interface RootProps {
 export default function TimecodeEditorPage({ id = null, movieSearch = null, onMessage, onLoading }: RootProps) {
     const [noTimecodes, setNoTimecodes] = useState<boolean>(false);
     const [timecodeId, setTimecodeId] = useState<number | null>(null);
-    const [tmdbId, setTmdbId] = useState<number | null>(null);
+    const [newMovie, setNewMovie] = useState<MovieSearchItem | null>(null);
     const [movie, setMovie] = useState<{
         releaseYear: number | null;
         title: string | null;
@@ -181,7 +181,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         if (timecodeId) {
             onLoading(true);
             try {
-                const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v2/timecodes/${timecodeId}`, {
+                const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v3/timecodes/${timecodeId}`, {
                     method: "DELETE"
                 });
 
@@ -302,9 +302,16 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         let success: boolean = false;
 
         try {
-            const url = timecodeId ? `timecodes/${timecodeId}/editor` : `movies/${tmdbId}/timecodes/editor/new`;
+            let url: string;
+            if (timecodeId) {
+                url = `${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor`;
+            } else {
+                const movieId = newMovie ? await resolveMovieId(newMovie) : null;
+                if (!movieId) throw new Error("Movie not found");
+                url = `${config.baseUrl}/api/v3/movies/${movieId}/timecodes/editor/new`;
+            }
 
-            const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v2/${url}`, {
+            const response = await fetchBackground<ServerResponse>(url, {
                 method: "POST",
                 body: JSON.stringify(modifiedValues)
             });
@@ -366,7 +373,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         }
 
         if (!timecodeId) {
-            setTmdbId(movie?.tmdb_id ?? null);
+            setNewMovie(movie);
             setMovie(movie ? {
                 releaseYear: movie.release_year,
                 title: movie.title,
@@ -377,7 +384,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         }
         onLoading(true);
         try {
-            const response = await fetchBackground<TimecodeEditor>(`${config.baseUrl}/api/v2/timecodes/${timecodeId}/editor`);
+            const response = await fetchBackground<TimecodeEditor>(`${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor`);
 
             if (response.success) {
                 setTimecodeId(response.id);

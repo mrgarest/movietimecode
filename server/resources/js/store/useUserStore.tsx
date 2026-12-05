@@ -36,7 +36,7 @@ export const useUserStore = create<UserState>()(
                 }
 
                 try {
-                    const data = await fetchApi<AuthUser>('/api/v2/user');
+                    const data = await fetchApi<AuthUser>('/api/v3/user');
 
                     if (data.success) {
                         set({

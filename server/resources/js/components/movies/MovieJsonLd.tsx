@@ -9,7 +9,7 @@ export function MovieJsonLd({ movie }: { movie: MovieDetailResponse }) {
         '@context': 'https://schema.org',
         '@type': 'Movie',
         name: movie.title ?? movie.original_title,
-        url: `https://movietimecode.garest.net/movies/${movie.tmdb_id}`,
+        url: `https://movietimecode.garest.net/movies/${movie.slug}`,
     };
 
     if (movie.title && movie.title !== movie.original_title) data.alternateName = movie.original_title;

@@ -16,7 +16,7 @@ import { useExtensionInstalled } from "@/hooks/useExtensionInstalled";
 
 interface RootProps {
     movieId: number;
-    tmdbId: number;
+    tmdbId: number | null;
     title: string;
     year: number | null;
 };
@@ -29,7 +29,7 @@ export default function MovieTimecode({ movieId, tmdbId, title, year }: RootProp
     // Timecode authors
     const { data: authorsData, isLoading: isAuthorsLoading } = useQuery<TimecodeAuthorsResponse, ApiError>({
         queryKey: ['movie-authors', movieId],
-        queryFn: () => fetchApi<TimecodeAuthorsResponse>(`/api/v2/movies/${movieId}/timecodes/authors`),
+        queryFn: () => fetchApi<TimecodeAuthorsResponse>(`/api/v3/movies/${movieId}/timecodes/authors`),
         enabled: !!movieId
     });
     const authors = authorsData?.authors ?? [];
@@ -44,7 +44,7 @@ export default function MovieTimecode({ movieId, tmdbId, title, year }: RootProp
     // Timecodes
     const { data: timecodeData, isLoading: isTimecodesLoading } = useQuery<TimecodeResponse, ApiError>({
         queryKey: ['timecodes', selectedAuthor?.timecode.id],
-        queryFn: () => fetchApi<TimecodeResponse>(`/api/v2/timecodes/${selectedAuthor?.timecode.id}`),
+        queryFn: () => fetchApi<TimecodeResponse>(`/api/v3/timecodes/${selectedAuthor?.timecode.id}`),
         enabled: !!selectedAuthor?.timecode.id
     });
     const segments = timecodeData?.segments ?? [];
@@ -54,7 +54,8 @@ export default function MovieTimecode({ movieId, tmdbId, title, year }: RootProp
      */
     const handleOpenNewEditor = () => postCommand({
         command: PostCommand.ADD_TIMECODE,
-        payload: { tmdb_id: tmdbId, title, ...(year != null ? { year } : {}) }
+        // tmdb_id is for old versions of the extension
+        payload: { movie_id: movieId, ...(tmdbId != null ? { tmdb_id: tmdbId } : {}), title, ...(year != null ? { year } : {}) }
     });
 
     return (<>

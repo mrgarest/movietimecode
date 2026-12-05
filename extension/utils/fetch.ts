@@ -1,5 +1,5 @@
 import config from "config";
-import { MovieSearchResponse } from "@/types/movie";
+import { MovieImportResponse, MovieSearchItem, MovieSearchResponse } from "@/types/movie";
 
 /**
  * Sends a request to the background script.
@@ -37,11 +37,31 @@ export const fetchSearchMovie = async (
   page: number,
   year: number | null
 ): Promise<MovieSearchResponse> => {
-  const url = new URL("/api/v2/movies/search", config.baseUrl);
+  const url = new URL("/api/v3/movies/search", config.baseUrl);
   url.searchParams.set("q", query);
   url.searchParams.set("page", String(page));
   url.searchParams.set("with", "timecodeId");
   if (year !== null) url.searchParams.set("year", String(year));
 
   return await fetchBackground<MovieSearchResponse>(url.toString());
+};
+
+/**
+ * Returns the movie ID: a movie from the TMDB search that is not in the database yet is imported first.
+ *
+ * @param movie The movie from the search results.
+ * @returns The movie ID, or null if the import failed.
+ */
+export const resolveMovieId = async (movie: MovieSearchItem): Promise<number | null> => {
+  if (movie.id) return movie.id;
+
+  const response = await fetchBackground<MovieImportResponse>(
+    `${config.baseUrl}/api/v3/movies/tmdb/${movie.tmdb_id}/import`,
+    { method: "POST" }
+  );
+  if (!response?.success) return null;
+
+  movie.id = response.id;
+  movie.slug = response.slug;
+  return response.id;
 };

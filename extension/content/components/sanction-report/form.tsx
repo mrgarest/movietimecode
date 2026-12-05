@@ -9,7 +9,7 @@ import { MovieSearchItem } from "@/types/movie";
 import { ServerResponse } from "@/types/response";
 import { SanctionReason, SanctionType } from "@/enums/sanction";
 import { ErrorCode } from "@/enums/error-code";
-import { fetchBackground } from "@/utils/fetch";
+import { fetchBackground, resolveMovieId } from "@/utils/fetch";
 import { getDeviceToken } from "@/utils/user";
 import i18n from "@/lib/i18n";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
@@ -65,12 +65,17 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
         setSubmitting(true);
         onLoading(true);
         try {
+            const movieId = await resolveMovieId(movie);
+            if (!movieId) {
+                onError(i18n.t("filmNotFound"));
+                return;
+            }
+
             const comment = values.comment?.trim();
-            const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v2/movies/sanctions`, {
+            const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v3/movies/sanctions`, {
                 method: "POST",
                 body: JSON.stringify({
-                    ...(movie.id ? { movie_id: movie.id } : {}),
-                    tmdb_id: movie.tmdb_id,
+                    movie_id: movieId,
                     device_token: await getDeviceToken(),
                     username: values.username.trim(),
                     occurred_at: values.occurred_at,

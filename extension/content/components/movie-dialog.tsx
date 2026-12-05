@@ -40,7 +40,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
             setLoading(true);
             try {
                 const response = await fetchBackground<TimecodeAuthorsResponse>(
-                    `${config.baseUrl}/api/v2/movies/${data.id}/timecodes/authors`
+                    `${config.baseUrl}/api/v3/movies/${data.id}/timecodes/authors`
                 );
                 if (response.success) {
                     setAuthors(response.authors || []);
@@ -98,7 +98,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
                     return;
                 }
                 const data = await fetchBackground<TimecodeResponse>(
-                    `${config.baseUrl}/api/v2/timecodes/${author.timecode.id}`
+                    `${config.baseUrl}/api/v3/timecodes/${author.timecode.id}`
                 );
                 if (data.success) {
                     setTimecode(data);

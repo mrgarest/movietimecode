@@ -4,6 +4,7 @@ namespace App\Helpers;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class MovieHelper
 {
@@ -37,5 +38,25 @@ class MovieHelper
     public static function isNew(?Carbon $releaseDate): bool
     {
         return $releaseDate !== null && $releaseDate->gt(self::newSince());
+    }
+
+    /**
+     * Base slug of the movie page.
+     */
+    public static function slugBase(?string $title, ?int $year = null): string
+    {
+        $slug = rtrim(Str::limit(Str::slug((string) $title), 80, ''), '-');
+        if ($slug === '') $slug = 'movie';
+        if ($year) return "{$slug}-{$year}";
+
+        return ctype_digit($slug) ? "movie-{$slug}" : $slug;
+    }
+
+    /**
+     * Slug with a random suffix of 4 characters for duplicates.
+     */
+    public static function slugWithSuffix(string $base): string
+    {
+        return $base . '-' . Str::lower(Str::random(4));
     }
 }

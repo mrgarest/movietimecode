@@ -11,6 +11,7 @@ class Movie extends Model
     use HasFactory;
     protected $fillable = [
         'storage_id',
+        'slug',
         'tmdb_id',
         'imdb_id',
         'lang_code',
@@ -25,6 +26,7 @@ class Movie extends Model
 
     protected $casts = [
         'storage_id' => 'int',
+        'slug' => 'string',
         'tmdb_id' => 'int',
         'imdb_id' => 'string',
         'duration' => 'int',
@@ -89,6 +91,11 @@ class Movie extends Model
     {
         return $this->hasOne(MovieTranslation::class)
             ->whereRaw('movie_translations.lang_code = (SELECT lang_code FROM movies WHERE id = movie_translations.movie_id LIMIT 1)');
+    }
+
+    public function scopeSlug(Builder $query, string $slug): Builder
+    {
+        return $query->where('slug', $slug);
     }
 
     public function scopeTmdbId(Builder $query, int $tmdbId): Builder

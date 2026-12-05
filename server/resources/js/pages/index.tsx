@@ -56,25 +56,28 @@ export default function HomePage({ latestChecked, latestTimecodes }: Props) {
      */
     const openMovie = async (movie: MovieSearchItem) => {
         // if the movie already exists, just open it
-        if (movie.id) {
+        if (movie.id && movie.slug) {
             event(EventType.CHECK_MOVIE, movie.id);
             incrementMovieSearchCount();
-            router.visit(`/movies/${movie.tmdb_id}`);
+            router.visit(`/movies/${movie.slug}`);
             return;
         }
 
         // Import the movie and then open it
         setSpinner(true);
 
+        // If the import fails, the legacy URL with the TMDB ID shows the page if the movie exists or 404
+        let url = `/movies/${movie.tmdb_id}`;
         try {
-            const data = await fetchApi<MovieImportResponse>(`/api/v2/movies/${movie.tmdb_id}/import`, { method: "POST" });
+            const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${movie.tmdb_id}/import`, { method: "POST" });
             if (data.success) {
                 event(EventType.CHECK_MOVIE, data.id);
                 incrementMovieSearchCount();
+                url = `/movies/${data.slug}`;
             }
         } finally {
             setSpinner(false);
-            router.visit(`/movies/${movie.tmdb_id}`);
+            router.visit(url);
         }
     };
 
@@ -149,7 +152,6 @@ export default function HomePage({ latestChecked, latestTimecodes }: Props) {
             <h1 className="text-5xl min-[370px]:text-6xl min-[420px]:text-7xl text-center font-nunito font-extrabold mt-6 mb-3 text-shadow-lg/40 text-shadow-white/30 flex flex-col sm:flex-row sm:gap-4"><span>Movie</span><span>Timecode</span></h1>
             <p className="max-w-lg mx-auto text-center text-xs sm:text-sm font-normal text-white/70 text-shadow-lg/20  text-shadow-white/20">{t('seoDescription')}</p>
             <MovieSearch
-                withMovieId
                 inputSize="lg"
                 className="max-w-md mx-auto my-5"
                 onSelected={handleMovieSelected}

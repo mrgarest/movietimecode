@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SanctionReason, SanctionType } from "@/enums/sanction";
 import { DatePicker } from "../ui/date-picker";
 import { useState } from "react";
-import { MovieSearchItem } from "@/types/movie";
+import { MovieImportResponse, MovieSearchItem } from "@/types/movie";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import MovieSearch from "./MovieSearch";
 import { X } from "lucide-react";
@@ -89,20 +89,26 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
             return;
         }
         onLoading(true);
-        const formData = new FormData();
-
-        selectedMovie.id && formData.append('movie_id', selectedMovie.id.toString());
-        formData.append('tmdb_id', selectedMovie.tmdb_id.toString());
-        formData.append('device_token', getDeviceToken());
-
-        Object.entries(values).forEach(([key, value]) => {
-            if (value !== undefined && value !== null) {
-                formData.append(key, value);
-            }
-        });
 
         try {
-            const response = await fetchApi<ServerResponse>('/api/v2/movies/sanctions', {
+            // A movie from the TMDB search that is not in the database yet is imported first
+            let movieId = selectedMovie.id;
+            if (!movieId) {
+                const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${selectedMovie.tmdb_id}/import`, { method: "POST" });
+                movieId = data.id;
+            }
+
+            const formData = new FormData();
+            formData.append('movie_id', movieId.toString());
+            formData.append('device_token', getDeviceToken());
+
+            Object.entries(values).forEach(([key, value]) => {
+                if (value !== undefined && value !== null) {
+                    formData.append(key, value);
+                }
+            });
+
+            const response = await fetchApi<ServerResponse>('/api/v3/movies/sanctions', {
                 method: "POST",
                 body: formData
             });
@@ -152,7 +158,7 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
                             </div>
                             <X onClick={() => { setSelectedMovie(undefined) }}
                                 className="absolute right-2 top-1/2 -translate-y-1/2 size-7 p-1 text-muted-foreground z-2 cursor-pointer duration-300 hover:text-red-500" />
-                        </div> : <MovieSearch withMovieId onSelected={handleMovieSelected} />}
+                        </div> : <MovieSearch onSelected={handleMovieSelected} />}
                     </FormControl>
                     {selectedMovieError && <FormMessage>{t('youNeedSelectMovie')}</FormMessage>}
                 </FormItem>

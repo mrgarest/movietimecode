@@ -11,7 +11,7 @@ import { getDeviceToken } from "./device";
  */
 export const event = async (type: EventType, value: number | string) => {
     try {
-        await fetchApi<ServerResponse>("/api/v2/events", {
+        await fetchApi<ServerResponse>("/api/v3/events", {
             method: "POST",
             body: {
                 device_token: getDeviceToken(),

@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Cache\SeoCacheKey;
+use App\Cache\MovieCacheKey;
 use App\Clients\TmdbClient;
 use App\Models\MovieTranslation;
 use Illuminate\Bus\Queueable;
@@ -59,7 +59,7 @@ class AddImagesToMovie implements ShouldQueue
             // Updating the database only if there is at least one localized image
             if (!empty($updateData)) {
                 $translation->update($updateData);
-                Cache::forget(SeoCacheKey::movie($this->tmdbId));
+                Cache::forget(MovieCacheKey::translations($this->movieId));
             }
         }
     }

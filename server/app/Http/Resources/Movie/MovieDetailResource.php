@@ -24,7 +24,8 @@ class MovieDetailResource extends SuccessResource
 
         return [
             'id' => $movie->id,
-            'tmdb_id' => $this->resource['tmdb_id'],
+            'tmdb_id' => $movie->tmdb_id,
+            'slug' => $movie->slug,
             'rating_imdb' => $movie->rating_imdb,
             'title' => $translation?->title ?? $original?->title,
             'original_title' => $original?->title,

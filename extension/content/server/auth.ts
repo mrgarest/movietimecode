@@ -48,7 +48,7 @@ const onMessage = async (event: any) => {
 
   try {
     const data = await fetchBackground<AuthExtension>(
-      `${config.baseUrl}/api/v2/auth/extension?id=${auth.id}&token=${auth.token}`,
+      `${config.baseUrl}/api/v3/auth/extension?id=${auth.id}&token=${auth.token}`,
       {
         method: "POST",
       },

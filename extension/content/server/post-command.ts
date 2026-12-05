@@ -6,7 +6,7 @@ type ServerCommand =
   | { command: PostCommand.EDIT_TIMECODE; payload?: { id?: number } }
   | {
       command: PostCommand.ADD_TIMECODE;
-      payload?: { tmdb_id?: number; title?: string; year?: number };
+      payload?: { movie_id?: number; title?: string; year?: number };
     };
 
 type ServerMessage = ServerCommand & { source: PostMessageSource.SERVER };
@@ -33,13 +33,13 @@ const openTimecodeEditor = (id: unknown) => {
 const openNewTimecodeEditor = (
   payload: Extract<ServerCommand, { command: PostCommand.ADD_TIMECODE }>["payload"],
 ) => {
-  const tmdbId = Number(payload?.tmdb_id);
+  const movieId = Number(payload?.movie_id);
   const title = typeof payload?.title === "string" ? payload.title.trim() : "";
-  if (!tmdbId || !title) return;
+  if (!movieId || !title) return;
 
   const params = new URLSearchParams();
   params.set("q", title);
-  params.set("tmdb_id", String(tmdbId));
+  params.set("movie_id", String(movieId));
 
   const year = Number(payload?.year);
   if (year) {

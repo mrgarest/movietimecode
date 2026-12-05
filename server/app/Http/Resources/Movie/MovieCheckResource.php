@@ -21,7 +21,7 @@ class MovieCheckResource extends SuccessResource
 
         return [
             'id' => $movie->id,
-            'tmdb_id' => $this->resource['tmdb_id'],
+            'slug' => $movie->slug,
             'release' => $movie->release_date != null ? [
                 'hazard' => MovieHelper::isNew($movie->release_date),
                 'release_date' => $movie->release_date->toDateString(),

@@ -25,6 +25,7 @@ class MovieSanctionController extends Controller
     {
         $validated = $request->validate([
             'movie_id' => 'required_without:tmdb_id|nullable|integer|exists:movies,id',
+            // For old versions of the extension, new clients import the movie and send movie_id
             'tmdb_id' => 'required_without:movie_id|nullable|integer',
 
             'device_token' => 'required|string|max:64',

@@ -54,7 +54,7 @@ export interface UserTimecode {
   id: number;
   movie: {
     id: number;
-    tmdb_id: number;
+    slug: string;
     release_year: number | null;
     title: string | null;
     poster_url: string | null;

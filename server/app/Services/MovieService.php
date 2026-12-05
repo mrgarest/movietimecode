@@ -109,7 +109,7 @@ class MovieService
 
             // Searching for movies in the database by TMDB IDs and loading timecodes if necessary
             $dbMovies = Movie::query()
-                ->select(['id', 'tmdb_id'])
+                ->select(['id', 'slug', 'tmdb_id'])
                 ->tmdbIds($tmdbIds)
                 ->when($needsTimecodeId && $user, function ($q) use ($user) {
                     $q->with(['timecodes' => fn($q) => $q->select(['id', 'movie_id', 'user_id'])->userId($user->id)]);
@@ -122,6 +122,7 @@ class MovieService
 
                     if ($needsMovieId) {
                         $item->id = $movie->id;
+                        $item->slug = $movie->slug;
                     }
 
                     if ($needsTimecodeId && $user && $movie->relationLoaded('timecodes')) {
@@ -135,7 +136,66 @@ class MovieService
     }
 
     /**
-     * Get information about the movie from the database. If the movie is not in the database, import it.
+     * Get the movie from the database by its ID.
+     *
+     * @param int $id
+     *
+     * @return Movie|null
+     */
+    public function getById(int $id): ?Movie
+    {
+        $cacheKey = MovieCacheKey::id($id);
+
+        // Convert the array back to a model object without querying the database
+        if ($movieData = Cache::get($cacheKey)) return Movie::fromCache($movieData);
+
+        $movie = Movie::find($id);
+        if ($movie) Cache::put($cacheKey, $movie->toCache(), Carbon::now()->addMinutes(5));
+
+        return $movie;
+    }
+
+    /**
+     * Get the movie from the database by its slug.
+     *
+     * @param string $slug
+     *
+     * @return Movie|null
+     */
+    public function getBySlug(string $slug): ?Movie
+    {
+        $cacheKey = MovieCacheKey::slug($slug);
+
+        // Convert the array back to a model object without querying the database
+        if ($movieData = Cache::get($cacheKey)) return Movie::fromCache($movieData);
+
+        $movie = Movie::slug($slug)->first();
+        if ($movie) Cache::put($cacheKey, $movie->toCache(), Carbon::now()->addMinutes(5));
+
+        return $movie;
+    }
+
+    /**
+     * Generates a unique slug of the movie page.
+     *
+     * @param string|null $title
+     * @param int|null $year
+     *
+     * @return string
+     */
+    public function makeUniqueSlug(?string $title, ?int $year = null): string
+    {
+        $base = MovieHelper::slugBase($title, $year);
+
+        // For a duplicate, a random suffix of 4 characters is added
+        $slug = $base;
+        while (Movie::slug($slug)->exists()) $slug = MovieHelper::slugWithSuffix($base);
+
+        return $slug;
+    }
+
+    /**
+     * Get information about the movie from the database by TMDB ID. If the movie is not in the database, import it.
      *
      * @param int $tmdbId
      * @param string|null $ip
@@ -230,6 +290,10 @@ class MovieService
 
             $movie = Movie::create([
                 'storage_id' => StorageId::TMDB->value,
+                'slug' => $this->makeUniqueSlug(
+                    $movieDetails['title'] ?? $movieDetails['original_title'] ?? null,
+                    Carbon::parse($movieDetails['release_date'])->year
+                ),
                 'tmdb_id' => $movieDetails['id'],
                 'imdb_id' => $movieDetails['imdb_id'] ?? null,
                 'lang_code' => $originalLangCode,
@@ -538,6 +602,7 @@ class MovieService
                     return (new MovieSearchData(
                         id: $movie->id,
                         tmdbId: $movie->tmdb_id,
+                        slug: $movie->slug,
                         ratingImdb: $movie->rating_imdb,
                         releaseYear: $movie->release_date?->year,
                         title: $translation?->title ?? $original?->title,
@@ -601,7 +666,9 @@ class MovieService
                     $posterPath = $translation?->poster_path ?? $original?->poster_path;
 
                     return (new MovieSearchData(
+                        id: $movie->id,
                         tmdbId: $movie->tmdb_id,
+                        slug: $movie->slug,
                         ratingImdb: $movie->rating_imdb,
                         releaseYear: $movie->release_date->year,
                         title: $translation?->title ?? $original?->title,

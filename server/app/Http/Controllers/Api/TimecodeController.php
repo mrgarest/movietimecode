@@ -65,16 +65,40 @@ class TimecodeController extends Controller
      * Adds new timecodes to the database.
      *
      * @param TimecodeEditRequest $request
-     * @param int $movieId TMDB ID
+     * @param int $movieId
      * @param MovieService $movieService
      */
     public function new(TimecodeEditRequest $request, int $movieId, MovieService $movieService)
     {
+        $movie = $movieService->getById($movieId);
+        if (!$movie) throw ApiException::notFound();
+
         $this->timecodeService->new(
             data: TimecodeEditData::fromRequest($request->validated()),
-            tmdbId: $movieId,
+            movie: $movie,
             user: $request->user(),
-            movieService: $movieService,
+        );
+
+        return new SuccessResource(null);
+    }
+
+    /**
+     * Adds new timecodes to the database (the movie is specified by TMDB ID).
+     * @deprecated used by old versions of the extension (API v2)
+     *
+     * @param TimecodeEditRequest $request
+     * @param int $tmdbId
+     * @param MovieService $movieService
+     */
+    public function newByTmdb(TimecodeEditRequest $request, int $tmdbId, MovieService $movieService)
+    {
+        $movie = $movieService->getOrImport($tmdbId);
+        if (!$movie) throw ApiException::notFound();
+
+        $this->timecodeService->new(
+            data: TimecodeEditData::fromRequest($request->validated()),
+            movie: $movie,
+            user: $request->user(),
         );
 
         return new SuccessResource(null);

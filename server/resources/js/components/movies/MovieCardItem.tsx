@@ -18,7 +18,7 @@ export default function MovieCardItem({ className = undefined, isLoading = false
         <div
             className={cn("flex-[0_0_200px] min-w-0 select-none", isLoading && "space-y-3", className)}>
             {!isLoading && movie ? <>
-                <Link href={`/movies/${movie.tmdb_id}`} className="group block space-y-3 cursor-pointer">
+                <Link href={`/movies/${movie.slug}`} className="group block space-y-3 cursor-pointer">
                     <div className="relative aspect-2/3 overflow-hidden rounded-xl border border-border">
                         <img
                             src={movie.poster_url || "/images/not_found_poster.webp"}

@@ -108,7 +108,7 @@ export default function MovieWithTimecodesPage({ movies, filters, selectedGenres
                     </div>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-                    {allMovies.map((movie) => <MovieCardItem key={movie.tmdb_id} movie={movie} />)}
+                    {allMovies.map((movie) => <MovieCardItem key={movie.id} movie={movie} />)}
                     {isLoading && Array.from({ length: 20 }).map((_, i) => <MovieCardItem isLoading key={i} />)}
                 </div>
 

@@ -26,7 +26,7 @@ export default function TimecodePage() {
     const timecodeId = searchParams.get("id");
     const query = searchParams.get("q");
     const year = searchParams.get("y");
-    const tmdbId = searchParams.get("tmdb_id");
+    const movieId = searchParams.get("movie_id");
 
     useEffect(() => {
         // Removes parameters from URL
@@ -85,7 +85,7 @@ export default function TimecodePage() {
                 {step == 1 && query && <SearchMoviePage
                     query={query}
                     year={Number(year) || null}
-                    tmdbId={Number(tmdbId) || null}
+                    movieId={Number(movieId) || null}
                     onSelected={handleSelectedMovie}
                     onMessage={setFinalMessage}
                     onHideContent={setHideContent}

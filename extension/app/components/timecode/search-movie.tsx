@@ -8,14 +8,14 @@ import i18n from "@/lib/i18n";
 interface RootProps {
     query: string;
     year?: number | null;
-    tmdbId?: number | null;
+    movieId?: number | null;
     onSelected: (item: MovieSearchItem) => void;
     onMessage: (msg: string) => void;
     onHideContent: (b: boolean) => void;
     onLoading: (b: boolean) => void;
 };
 
-export default function SearchMoviePage({ query, year = null, tmdbId = null, onSelected, onMessage, onHideContent, onLoading }: RootProps) {
+export default function SearchMoviePage({ query, year = null, movieId = null, onSelected, onMessage, onHideContent, onLoading }: RootProps) {
     const [page, setPage] = useState<number>(1);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [isEnabledSearch, setEnabledSearch] = useState<boolean>(true);
@@ -41,7 +41,7 @@ export default function SearchMoviePage({ query, year = null, tmdbId = null, onS
                         onSelected(response.items[0]);
                         return;
                     }
-                    const exactMatch = tmdbId ? response.items.find(item => item.tmdb_id === tmdbId) : undefined;
+                    const exactMatch = movieId ? response.items.find(item => item.id === movieId) : undefined;
                     if (exactMatch) {
                         onSelected(exactMatch);
                         return;

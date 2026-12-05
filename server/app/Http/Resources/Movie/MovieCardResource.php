@@ -18,7 +18,8 @@ class MovieCardResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'tmdb_id' => $this->tmdbId,
+            'id' => $this->id,
+            'slug' => $this->slug,
             'rating_imdb' => $this->ratingImdb,
             'release_year' => $this->releaseYear,
             'title' => $this->title ?? $this->originalTitle,

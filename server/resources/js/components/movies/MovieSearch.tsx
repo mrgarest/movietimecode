@@ -11,26 +11,24 @@ import { Spinner } from "@/components/ui/spinner";
 import { Search, X } from "lucide-react";
 
 interface RootProps {
-    withMovieId?: boolean
     inputSize?: "default" | "lg"
     placeholder?: string,
     className?: string,
     onSelected: (movie: MovieSearchItem) => void,
 }
 
-export default function MovieSearch({ withMovieId = false, inputSize = "default", placeholder, className, onSelected }: RootProps) {
+export default function MovieSearch({ inputSize = "default", placeholder, className, onSelected }: RootProps) {
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [query, setQuery] = useState<string>('');
     const [debouncedQuery] = useDebounce(query, 1000);
 
     const { data, isLoading, error, isError, isFetching } = useQuery<MovieSearchResponse, ApiError>({
         queryKey: ['search-users', debouncedQuery],
-        queryFn: () => fetchApi<MovieSearchResponse>('/api/v2/movies/search', {
+        queryFn: () => fetchApi<MovieSearchResponse>('/api/v3/movies/search', {
             method: 'GET',
             body: {
                 q: debouncedQuery,
-                limit: 20,
-                with: withMovieId ? "movieId" : undefined
+                limit: 20
             },
         }),
         enabled: debouncedQuery.length >= 2,

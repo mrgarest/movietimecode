@@ -17,7 +17,7 @@ export const event = async (
   if (config.debug) return;
   try {
     const deviceToken = await getDeviceToken();
-    await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v2/events`, {
+    await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v3/events`, {
       method: "POST",
       body: JSON.stringify({
         device_token: deviceToken,

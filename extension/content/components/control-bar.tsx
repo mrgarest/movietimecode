@@ -93,7 +93,7 @@ export const ControlBar = ({ player, movie, onTurnOffCensorship, onCensorship }:
 
         try {
             const data = await fetchBackground<MovieSearchTimecodesResponse>(
-                `${config.baseUrl}/api/v2/movies/timecodes/search?${params.toString()}`
+                `${config.baseUrl}/api/v3/movies/timecodes/search?${params.toString()}`
             );
             if (data.success) {
                 renderMovieDialog({

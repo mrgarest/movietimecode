@@ -41,7 +41,8 @@ Route::prefix('movies')->middleware('throttle:api')->controller(MovieController:
     Route::get('/timecodes', 'withTimecodes');
 });
 
-Route::prefix('v2')->middleware('throttle:api')->group(function () {
+// Routes that are the same in API v2 and v3
+$commonRoutes = function () {
     Route::post('/auth/extension', [AuthController::class, 'extension']);
 
     Route::prefix('user')
@@ -68,31 +69,14 @@ Route::prefix('v2')->middleware('throttle:api')->group(function () {
         });
 
     Route::prefix('movies')->group(function () {
-        Route::controller(MovieController::class)->group(function () {
-            Route::get('/search', 'search');
-            Route::get('/timecodes/search', 'searchTimecodes');
-        });
-
+        Route::get('/timecodes/search', [MovieController::class, 'searchTimecodes']);
         Route::post('/sanctions', [MovieSanctionController::class, 'report']);
 
-        Route::prefix('{movieId}')->group(function () {
-            Route::controller(MovieController::class)->group(function () {
-                Route::get('/', 'details');
-                Route::post('/import', 'import');
-                Route::get('/check', 'check');
-            });
-
-            Route::prefix('timecodes')->controller(TimecodeController::class)->group(function () {
-                Route::middleware(['auth:api', 'not_deactivated', CheckToken::using('extension')])->group(function () {
-                    Route::post('/editor/new', 'new');
-                });
-                Route::get('/authors', 'authors');
-            });
-        });
+        Route::get('/{movieId}/timecodes/authors', [TimecodeController::class, 'authors']);
     });
 
     Route::prefix('timecodes/{timecodeId}')->controller(TimecodeController::class)->group(function () {
-        Route::middleware(['block_user_agents'])->get('/', 'timecodes');
+        Route::get('/', 'timecodes');
         Route::middleware(['auth:api', 'not_deactivated'])->group(function () {
             Route::prefix('editor')->middleware([CheckToken::using('extension')])->group(function () {
                 Route::get('/', 'editor');
@@ -103,4 +87,39 @@ Route::prefix('v2')->middleware('throttle:api')->group(function () {
     });
 
     Route::post('/events', [EventController::class, 'store']);
+};
+
+// API v2: for old versions of the extension
+Route::prefix('v2')->middleware('throttle:api')->group(function () use ($commonRoutes) {
+    $commonRoutes();
+
+    Route::prefix('movies')->group(function () {
+        Route::get('/search', [MovieController::class, 'searchLegacy']);
+
+        Route::prefix('{tmdbId}')->group(function () {
+            Route::controller(MovieController::class)->group(function () {
+                Route::get('/', 'details');
+                Route::post('/import', 'import');
+                Route::get('/check', 'checkByTmdb');
+            });
+
+            Route::middleware(['auth:api', 'not_deactivated', CheckToken::using('extension')])
+                ->post('/timecodes/editor/new', [TimecodeController::class, 'newByTmdb']);
+        });
+    });
+});
+
+Route::prefix('v3')->middleware('throttle:api')->group(function () use ($commonRoutes) {
+    $commonRoutes();
+
+    Route::prefix('movies')->group(function () {
+        Route::get('/search', [MovieController::class, 'search']);
+        Route::post('/tmdb/{tmdbId}/import', [MovieController::class, 'import']);
+
+        Route::prefix('{movieId}')->group(function () {
+            Route::get('/check', [MovieController::class, 'check']);
+            Route::middleware(['auth:api', 'not_deactivated', CheckToken::using('extension')])
+                ->post('/timecodes/editor/new', [TimecodeController::class, 'new']);
+        });
+    });
 });

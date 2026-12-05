@@ -6,11 +6,13 @@ export interface MovieSearchResponse extends ServerResponse {
 }
 export interface MovieImportResponse extends ServerResponse {
     id: number;
+    slug: string;
     tmdb_id: number;
 }
 
 export interface MovieSearchItem {
     id?: number | null;
+    slug?: string | null;
     tmdb_id: number;
     timecode_id?: number | null;
     release_year: number | null;
@@ -21,7 +23,8 @@ export interface MovieSearchItem {
 
 export interface MovieDetailResponse extends ServerResponse {
     id: number;
-    tmdb_id: number;
+    slug: string;
+    tmdb_id: number | null;
     rating_imdb: string | null;
     title: string | null;
     original_title: string;
@@ -106,7 +109,8 @@ export interface MovieLatestResponse extends ServerResponse {
 }
 
 export interface MovieCard {
-    tmdb_id: number;
+    id: number;
+    slug: string;
     rating_imdb: number | null;
     release_year: number | null;
     title: string;
