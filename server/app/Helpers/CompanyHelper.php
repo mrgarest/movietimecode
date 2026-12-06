@@ -21,6 +21,7 @@ class CompanyHelper
         'hbo' => 'HBO',
         'american broadcasting company' => 'ABC',
         'studio distribution services' => 'SDS',
+        'apple tv' => 'Apple TV',
     ];
 
     /**
