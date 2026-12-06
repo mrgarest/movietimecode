@@ -3,7 +3,7 @@ import { goToTab } from "@/utils/navigation";
 
 // Commands that the website can send to the extension
 type ServerCommand =
-  | { command: PostCommand.EDIT_TIMECODE; payload?: { id?: number } }
+  | { command: PostCommand.EDIT_TIMECODE; payload?: { id?: number; select_episode?: string } }
   | {
       command: PostCommand.ADD_TIMECODE;
       payload?: { movie_id?: number; title?: string; year?: number };
@@ -20,12 +20,16 @@ if (document.documentElement instanceof HTMLElement) {
 /**
  * Opens the editor of an existing timecode.
  * @param id timecode id
+ * @param selectEpisode "author": a TV series opens with the choice among the episodes of the timecode author
  */
-const openTimecodeEditor = (id: unknown) => {
+const openTimecodeEditor = (id: unknown, selectEpisode?: unknown) => {
   const timecodeId = Number(id);
   if (!timecodeId) return;
 
-  goToTab({ to: `/timecode?id=${timecodeId}` });
+  const params = new URLSearchParams({ id: String(timecodeId) });
+  if (selectEpisode === "author") params.set("select_episode", "author");
+
+  goToTab({ to: `/timecode?${params.toString()}` });
 };
 
 /**
@@ -61,7 +65,7 @@ window.addEventListener("message", (event: MessageEvent) => {
   // Command routing
   switch (data.command) {
     case PostCommand.EDIT_TIMECODE:
-      openTimecodeEditor(data.payload?.id);
+      openTimecodeEditor(data.payload?.id, data.payload?.select_episode);
       break;
     case PostCommand.ADD_TIMECODE:
       openNewTimecodeEditor(data.payload);

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\MovieType;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,12 +14,15 @@ class Movie extends Model
     protected $fillable = [
         'storage_id',
         'slug',
+        'type',
         'tmdb_id',
         'imdb_id',
         'lang_code',
         'duration',
         'rating_imdb',
         'release_date',
+        'end_date',
+        'seasons_count',
         'aznude_is_nude',
         'aznude_slug',
         'created_at',
@@ -27,11 +32,14 @@ class Movie extends Model
     protected $casts = [
         'storage_id' => 'int',
         'slug' => 'string',
+        'type' => MovieType::class,
         'tmdb_id' => 'int',
         'imdb_id' => 'string',
         'duration' => 'int',
         'lang_code' => 'string',
         'release_date' => 'date',
+        'end_date' => 'date',
+        'seasons_count' => 'int',
         'rating_imdb' => 'float',
         'aznude_is_nude' => 'boolean',
         'aznude_slug' => 'string',
@@ -52,6 +60,37 @@ class Movie extends Model
         return $this->getRawOriginal();
     }
 
+    /**
+     * Path of the movie page on the website: /movies/{slug} or /tv/{slug}.
+     */
+    public function path(): string
+    {
+        return '/' . ($this->type ?? MovieType::MOVIE)->pathPrefix() . '/' . $this->slug;
+    }
+
+    public function isTv(): bool
+    {
+        return $this->type === MovieType::TV;
+    }
+
+    /**
+     * A TV series that is still airing (the date of the last episode is set only for finished series).
+     */
+    public function isAiring(): bool
+    {
+        return $this->isTv() && $this->end_date === null;
+    }
+
+    /**
+     * The date by which the movie is considered new: = for TV series, the date of the last episode (today while it is still airing).
+     */
+    public function newnessDate(): ?Carbon
+    {
+        if ($this->isAiring()) return Carbon::today();
+
+        return $this->end_date ?? $this->release_date;
+    }
+
     public function imdbContentRatings()
     {
         return $this->hasMany(ImdbContentRating::class, 'movie_id', 'id');
@@ -70,6 +109,14 @@ class Movie extends Model
     public function timecodeSegments()
     {
         return $this->hasMany(MovieTimecodeSegment::class);
+    }
+
+    /**
+     * Seasons of a TV series.
+     */
+    public function tvSeasons()
+    {
+        return $this->hasMany(TvSeason::class)->orderBy('season');
     }
 
     public function translations()
@@ -98,14 +145,14 @@ class Movie extends Model
         return $query->where('slug', $slug);
     }
 
-    public function scopeTmdbId(Builder $query, int $tmdbId): Builder
+    public function scopeTmdbId(Builder $query, int $tmdbId, MovieType $type = MovieType::MOVIE): Builder
     {
-        return $query->where('tmdb_id', $tmdbId);
+        return $query->where('type', $type->value)->where('tmdb_id', $tmdbId);
     }
 
-    public function scopeTmdbIds(Builder $query, array $tmdbIds): Builder
+    public function scopeTmdbIds(Builder $query, array $tmdbIds, MovieType $type = MovieType::MOVIE): Builder
     {
-        return $query->whereIn('tmdb_id', $tmdbIds);
+        return $query->where('type', $type->value)->whereIn('tmdb_id', $tmdbIds);
     }
 
     /**
@@ -119,10 +166,16 @@ class Movie extends Model
                 $q->orWhereHas('translations', fn($tr) => $tr->whereRaw('unaccent(title) ILIKE unaccent(?)', ["%{$t}%"]));
             }
         })->when($year, function (Builder $q, $year) {
-            $q->whereBetween('release_date', [
-                ($year - 1) . "-01-01",
-                ($year + 1) . "-12-31"
-            ]);
+            $from = ($year - 1) . "-01-01";
+            $to = ($year + 1) . "-12-31";
+
+            $q->where(fn(Builder $q) => $q
+                ->whereBetween('release_date', [$from, $to])
+                // A TV series: the year of any season (pages of seasons have the year of the season)
+                ->orWhere(fn(Builder $q) => $q
+                    ->where('type', MovieType::TV->value)
+                    ->where('release_date', '<=', $to)
+                    ->where(fn(Builder $q) => $q->whereNull('end_date')->orWhere('end_date', '>=', $from))));
         });
     }
 }

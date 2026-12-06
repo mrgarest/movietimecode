@@ -12,6 +12,7 @@ use App\Http\Resources\Timecode\TimecodeEditorResource;
 use App\Http\Resources\Timecode\TimecodeResource;
 use App\Http\Resources\Timecode\UserTimecodeResource;
 use App\Helpers\Language;
+use App\Models\MovieTimecode;
 use App\Services\MovieService;
 use App\Services\TimecodeService;
 use Illuminate\Http\Request;
@@ -25,10 +26,47 @@ class TimecodeController extends Controller
     /**
      * Get a collection of timecode authors with timecode information.
      */
-    public function authors(int $movieId)
+    public function authors(Request $request, int $movieId)
+    {
+        // Episode of a TV series: without it, the authors of all episodes are returned
+        $validated = $request->validate([
+            'season' => 'nullable|integer|min:1',
+            'episode' => 'nullable|integer|min:1',
+        ]);
+
+        return new SuccessResource([
+            'authors' => TimecodeAuthorResource::collection($this->timecodeService->getAuthors(
+                movieId: $movieId,
+                season: isset($validated['season']) ? (int) $validated['season'] : null,
+                episode: isset($validated['episode']) ? (int) $validated['episode'] : null,
+            ))
+        ]);
+    }
+
+    /**
+     * Episodes of a TV series for which there are timecodes.
+     */
+    public function episodes(int $movieId)
     {
         return new SuccessResource([
-            'authors' => TimecodeAuthorResource::collection($this->timecodeService->getAuthors($movieId))
+            'episodes' => $this->timecodeService->getEpisodes($movieId)
+        ]);
+    }
+
+    /**
+     * Timecodes of the current user for the movie: for a TV series, one per episode.
+     * The editor uses them to load the timecodes of the selected episode.
+     */
+    public function userMovieTimecodes(Request $request, int $movieId)
+    {
+        return new SuccessResource([
+            'timecodes' => MovieTimecode::movieId($movieId)
+                ->userId($request->user()->id)
+                ->orderBy('season')
+                ->orderBy('episode')
+                ->get(['id', 'season', 'episode'])
+                ->map(fn(MovieTimecode $t) => ['id' => $t->id, 'season' => $t->season, 'episode' => $t->episode])
+                ->all(),
         ]);
     }
 
@@ -133,6 +171,19 @@ class TimecodeController extends Controller
         if (!$data) throw ApiException::notFound();
 
         return new TimecodeEditorResource($data);
+    }
+
+    /**
+     * Timecodes of the author of the timecode for the same TV series (episodes in the editor).
+     */
+    public function editorEpisodes(Request $request, int $timecodeId)
+    {
+        $episodes = $this->timecodeService->authorEpisodes($request->user(), $timecodeId);
+        if ($episodes === null) throw ApiException::notFound();
+
+        return new SuccessResource([
+            'timecodes' => $episodes->all(),
+        ]);
     }
 
     /**

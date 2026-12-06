@@ -41,21 +41,25 @@ const getPlayer = async (): Promise<HTMLIFrameElement | undefined> => {
  */
 const getContainerForControlBar = (): HTMLDivElement | undefined =>
   document.querySelector<HTMLDivElement>(
+    ".movie-right .players-section .playlists-ajax .playlists-player > .playlists-videos",
+  ) ??
+  document.querySelector<HTMLDivElement>(
     ".movie-right .players-section .box.full-text.visible",
-  ) ?? undefined;
+  ) ??
+  undefined;
 
 /**
  * Get the movie title.
  * @returns
  */
-const getTitle = (): string | null => getText(".alltitle .solototle");
+const getTitle = (): string | null => getText(".alltitle .solototle, h1 .solototle");
 
 /**
  * Get the original movie title.
  * @returns
  */
 const getOriginalTitle = (): string | null =>
-  getText(".alltitle .origintitle i");
+  getText(".alltitle .origintitle i, h1 + .origintitle i");
 
 /**
  * Get the year the movie was released.

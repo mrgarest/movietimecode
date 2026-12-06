@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MovieCompanyRole;
-use App\Enums\RefreshMovieDataType;
 use App\DTO\Movie\MovieListFilterData;
 use App\Http\Resources\Movie\MovieCardResource;
 use App\Http\Resources\Movie\MovieDetailResource;
@@ -20,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class MovieController extends Controller
 {
     public function detail(
+        Request $request,
         string $slug,
         MovieService $movieService,
         MovieSanctionService $sanctionService,
@@ -28,15 +28,18 @@ class MovieController extends Controller
         ImdbService $imdbService
     ) {
         // Legacy URL with the TMDB ID (/movies/850165): a permanent redirect to the slug
-        if (ctype_digit($slug)) {
+        if ($request->segment(1) === 'movies' && ctype_digit($slug)) {
             $movie = $movieService->getOrImport(tmdbId: (int) $slug, import: false);
             if (!$movie) throw new NotFoundHttpException();
 
-            return redirect("/movies/{$movie->slug}", 301);
+            return redirect($movie->path(), 301);
         }
 
         $movie = $movieService->getBySlug($slug);
         if (!$movie) throw new NotFoundHttpException();
+
+        // A movie on /tv/... or a TV series on /movies/...: a permanent redirect to the right path
+        if ($request->segment(1) !== $movie->type->pathPrefix()) return redirect($movie->path(), 301);
 
         $translation = $movieService->getTranslation($movie);
         $originalTranslation = $movieService->getOriginalTranslation($movie);
@@ -63,12 +66,8 @@ class MovieController extends Controller
             sanctionCounts: $sanctionCounts
         );
 
-        // Starts updating data if it is missing
-        $refreshMovieDataTypes = [];
-        if ($contentRatings->isEmpty()) $refreshMovieDataTypes[] = RefreshMovieDataType::IMDB_CONTENT_RATINGS;
-        if ($distributors->isEmpty() || !$movie->rating_imdb) $refreshMovieDataTypes[] = RefreshMovieDataType::IMDB_INFO;
-        if ($movie->aznude_slug === null) $refreshMovieDataTypes[] = RefreshMovieDataType::AZNUDE;
-        if (!empty($refreshMovieDataTypes)) RefreshMovieDataService::dispatch($movie->id, $refreshMovieDataTypes);
+        // Starts updating data if it is missing or outdated
+        RefreshMovieDataService::dispatch($movie->id, $movieService->refreshTypes($movie, $contentRatings, $distributors));
 
         return Inertia::render('movies/detail', [
             'movie' => new MovieDetailResource([

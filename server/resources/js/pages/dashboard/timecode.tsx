@@ -1,4 +1,6 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { moviePath } from "@/utils/movie";
+import { MovieType } from "@/types/movie";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner, SpinnerFullScreen } from "@/components/ui/spinner";
@@ -28,10 +30,23 @@ interface TimecodeResponse extends ServerResponse {
         movie: {
             id: number;
             slug: string;
+            type: MovieType;
             release_year: number;
             title: string;
             poster_url: string | null;
         };
+        season: number | null;
+        episode: number | null;
+        // A TV series is grouped: the timecodes of all its episodes
+        episodes?: {
+            id: number;
+            season: number | null;
+            episode: number | null;
+            is_deleted: boolean;
+            segments_count: number;
+            used_count: number;
+            created_at: number;
+        }[];
         segments_count: number;
         used_count: number;
         created_at: number;
@@ -79,14 +94,15 @@ export default function TimecodePage() {
     /**
      * If the extension is available, it allows you to go to the timecode editor.
      * @param id timecode id
+     * @param selectEpisode for a TV series: the editor opens with the choice among the author's episodes
      */
-    const handleOpenInEditor = (id: number) => {
+    const handleOpenInEditor = (id: number, selectEpisode: boolean = false) => {
         if (!isExtensionInstalled) {
             setExtensionNotReadyDialogOpen(true);
             return;
         }
 
-        postCommand({ command: PostCommand.EDIT_TIMECODE, payload: { id } });
+        postCommand({ command: PostCommand.EDIT_TIMECODE, payload: selectEpisode ? { id, select_episode: 'author' } : { id } });
     };
 
     /**
@@ -163,6 +179,8 @@ export default function TimecodePage() {
                         <div className="space-y-2">
                             <div>
                                 <span className="text-base text-foreground font-semibold">{item.movie.title}</span> <span className="text-xs text-muted-foreground">({item.movie.release_year})</span>
+                                {item.season != null && item.episode != null && <span className="text-xs text-muted-foreground ml-1.5">{t('seasonEpisodeShort', { season: item.season, episode: item.episode })}</span>}
+                                {item.episodes && <span className="text-xs text-muted-foreground ml-1.5">{t('episodesCount', { count: activeEpisodesCount(item.episodes) })}</span>}
                             </div>
                             <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-muted-foreground font-medium">
                                 <div>{t('author')}</div>
@@ -180,9 +198,9 @@ export default function TimecodePage() {
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild><Ellipsis className="cursor-pointer text-muted-foreground hover:text-foreground duration-300" /></DropdownMenuTrigger>
                             <DropdownMenuContent>
-                                <DropdownMenuItem asChild><a href={`/movies/${item.movie.slug}`} target="_blank" rel="noopener">{t('openOnSite')}</a></DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleOpenInEditor(item.id)}>{t('openInEditor')}</DropdownMenuItem>
-                                {item.is_deleted && <DropdownMenuItem
+                                <DropdownMenuItem asChild><a href={moviePath(item.movie)} target="_blank" rel="noopener">{t('openOnSite')}</a></DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleOpenInEditor(item.id, !!item.episodes)}>{t('openInEditor')}</DropdownMenuItem>
+                                {!item.episodes && item.is_deleted && <DropdownMenuItem
                                     className="text-red-500"
                                     onSelect={() => triggerDelete(item.id, true)}>{t('forceDelete')}
                                 </DropdownMenuItem>}
@@ -226,3 +244,10 @@ export default function TimecodePage() {
         </>
     );
 };
+
+/**
+ * Number of not deleted episodes of a grouped TV series (all of them if the whole group is deleted).
+ */
+function activeEpisodesCount(episodes: { is_deleted: boolean }[]): number {
+    return episodes.filter(e => !e.is_deleted).length || episodes.length;
+}

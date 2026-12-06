@@ -1,5 +1,10 @@
 import { ServerResponse } from "./response";
 
+/**
+ * Movie or TV series.
+ */
+export type MovieType = 'movie' | 'tv';
+
 export interface MovieSearchResponse extends ServerResponse {
     id: number;
     items: MovieSearchItem[] | null;
@@ -7,15 +12,18 @@ export interface MovieSearchResponse extends ServerResponse {
 export interface MovieImportResponse extends ServerResponse {
     id: number;
     slug: string;
+    type: MovieType;
     tmdb_id: number;
 }
 
 export interface MovieSearchItem {
     id?: number | null;
     slug?: string | null;
+    type: MovieType;
     tmdb_id: number;
     timecode_id?: number | null;
     release_year: number | null;
+    end_year?: number | null;
     title: string | null;
     original_title: string;
     poster_url: string | null;
@@ -24,6 +32,7 @@ export interface MovieSearchItem {
 export interface MovieDetailResponse extends ServerResponse {
     id: number;
     slug: string;
+    type: MovieType;
     tmdb_id: number | null;
     rating_imdb: string | null;
     title: string | null;
@@ -32,6 +41,8 @@ export interface MovieDetailResponse extends ServerResponse {
     release: {
         hazard: boolean;
         release_date: string;
+        // TV series: the date of the last episode of a finished series (null while it is still airing)
+        end_date: string | null;
     } | null;
     productions: MovieCheckCompany[] | null;
     distributors: MovieCheckCompany[] | null;
@@ -82,6 +93,7 @@ export interface MovieListFilters {
     year_to: number | null;
     rating: number | null;
     sort: MovieListSort;
+    type: MovieType | null;
 }
 
 export interface MovieCheckCompany {
@@ -111,8 +123,11 @@ export interface MovieLatestResponse extends ServerResponse {
 export interface MovieCard {
     id: number;
     slug: string;
+    type: MovieType;
     rating_imdb: number | null;
     release_year: number | null;
+    // TV series: the year of the last episode of a finished series (null while it is still airing)
+    end_year: number | null;
     title: string;
     poster_url: string | null;
     trailer: string | null;

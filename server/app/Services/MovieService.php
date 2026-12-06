@@ -15,6 +15,7 @@ use App\Enums\EventType;
 use App\Enums\MovieCompanyRole;
 use App\Enums\MovieRecommendation;
 use App\Enums\MovieSort;
+use App\Enums\MovieType;
 use App\Enums\SanctionType;
 use App\Enums\RefreshMovieDataType;
 use App\Enums\StorageId;
@@ -24,6 +25,7 @@ use App\Jobs\AddImagesToMovie;
 use App\Jobs\AddVideosToMovie;
 use App\Models\Event;
 use App\Models\Movie;
+use App\Models\TvSeason;
 use App\Models\MovieCompany;
 use App\Models\MovieTranslation;
 use App\Services\IMDB\ImdbService;
@@ -49,90 +51,186 @@ class MovieService
     }
 
     /**
-     * Get a list of movies from TMDB based on specified parameters.
+     * Search for movies and TV series in TMDB.
      *
      * @param string $title
      * @param int $page
      * @param int|null $year
      * @param array $with
-     * @return Collection
+     * @param MovieType|null $type only movies or only TV series, both if null
+     * @return Collection<int, MovieSearchData>
      */
-    public function searchTmdb(string $title, int $page = 1, ?int $year = null, $with = []): Collection
+    /**
+     * Search by a query typed by the user, which can end with the year: "Supernatural 2010".
+     * The year is used as a filter; if nothing is found with it, the whole query is searched
+     * (the year can be part of the title: "Death Race 2000").
+     */
+    public function searchTmdbByQuery(string $query, int $page = 1, $with = [], ?MovieType $type = null): Collection
+    {
+        if (preg_match('/^(.+?)[\s,]+\(?(\d{4})\)?$/u', $query, $m)) {
+            $year = (int) $m[2];
+            if ($year >= 1888 && $year <= Carbon::now()->year + 1) {
+                $movies = $this->searchTmdb(trim($m[1]), $page, $year, $with, $type);
+                if ($movies->isNotEmpty() || $page > 1) return $movies;
+            }
+        }
+
+        return $this->searchTmdb($query, $page, null, $with, $type);
+    }
+
+    public function searchTmdb(string $title, int $page = 1, ?int $year = null, $with = [], ?MovieType $type = null): Collection
     {
         $client = app(TmdbClient::class);
 
         $titles = MovieHelper::getTitles($title);
 
-        // Get info about the movie from the client.
-        $searchMovies = Cache::remember(MovieCacheKey::searchTmdb($title, $page, $year), Carbon::now()->addMinutes(10), function () use ($client, $titles, $page, $year) {
+        // Get info about movies and TV series from the client
+        $results = Cache::remember(MovieCacheKey::searchTmdb($title, $page, $year), Carbon::now()->addMinutes(10), function () use ($client, $titles, $page, $year) {
             foreach ($titles as $t) {
-                $result = $client->searchMovie($t, Language::tmdbLocale(Language::default()), $page, $year);
+                $result = $client->searchMoviesAndTv($t, Language::tmdbLocale(Language::default()), $page, $year);
 
-                if (!empty($result['results'])) {
-                    return $result['results'];
-                }
+                $data = [
+                    MovieType::MOVIE->value => $result['movie']['results'] ?? [],
+                    MovieType::TV->value => $result['tv']['results'] ?? [],
+                ];
+
+                if (!empty($data[MovieType::MOVIE->value]) || !empty($data[MovieType::TV->value])) return $data;
             }
             return [];
         });
 
-        // If no movies are found, return an empty array
-        if (empty($searchMovies)) return collect();
+        $movies = collect();
+        foreach (MovieType::cases() as $itemType) {
+            if ($type !== null && $type !== $itemType) continue;
 
-        // Creating a collection with movies
-        $movies = collect($searchMovies)
-            // Filter movies by language and release date
-            ->filter(function ($value) {
-                // Checking if a release date exists
-                if (!isset($value['release_date']) || empty($value['release_date'])) {
-                    return false;
-                }
+            $dateField = $itemType === MovieType::TV ? 'first_air_date' : 'release_date';
 
-                // Language Check
-                if ($this->isBlacklistLanguage($value['original_language'])) {
-                    return false;
-                }
+            $movies = $movies->merge(collect($results[$itemType->value] ?? [])
+                // Filter by language and release date
+                ->filter(function ($value) use ($dateField, $itemType, $year) {
+                    // Checking if a release date exists
+                    if (empty($value[$dateField])) return false;
 
-                // Check if the release date has already arrived
-                return Carbon::parse($value['release_date'])->isPast() || Carbon::parse($value['release_date'])->isToday();
-            })
-            ->map(fn($value) => MovieSearchData::fromTmdb($value))
+                    // A TV series must have started by the year (the year can be of any of its seasons)
+                    if ($itemType === MovieType::TV && $year !== null && Carbon::parse($value[$dateField])->year > $year) return false;
+
+                    // Language Check
+                    if ($this->isBlacklistLanguage($value['original_language'] ?? '')) return false;
+
+                    // Check if the release date has already arrived
+                    return !Carbon::parse($value[$dateField])->isFuture();
+                })
+                ->map(fn($value) => MovieSearchData::fromTmdb($value, $itemType)));
+        }
+
+        if ($movies->isEmpty()) return $movies;
+
+        // Sorting: exact title match (and year, if specified), then movies, then TV series
+        $variants = $titles->map(fn($t) => mb_strtolower(trim($t)))->all();
+        $isExact = fn(MovieSearchData $m) => (in_array(mb_strtolower($m->title), $variants) || in_array(mb_strtolower($m->originalTitle), $variants))
+            && ($year === null || ($m->type === MovieType::TV ? $m->releaseYear <= $year : $m->releaseYear === $year));
+
+        $movies = $movies
+            ->values()
+            ->map(fn(MovieSearchData $m, int $i) => [$m, $isExact($m) ? 0 : 1, $m->type === MovieType::MOVIE ? 0 : 1, $i])
+            ->sort(fn($a, $b) => [$a[1], $a[2], $a[3]] <=> [$b[1], $b[2], $b[3]])
+            ->map(fn($item) => $item[0])
             ->values();
 
-        if (!$movies->isNotEmpty()) return $movies;
+        $this->fillTvEndYears($movies);
+
+        // A TV series must still have been airing in the year (it started by the year, checked above)
+        if ($year !== null) {
+            $movies = $movies
+                ->reject(fn(MovieSearchData $m) => $m->type === MovieType::TV && $m->endYear !== null && $m->endYear < $year)
+                ->values();
+        }
 
         $needsMovieId = in_array('movieId', $with);
         $needsTimecodeId = in_array('timecodeId', $with);
 
         if (($needsMovieId || $needsTimecodeId)) {
             $user = $needsTimecodeId ? auth('api')->user() : null;
-            $tmdbIds = $movies->pluck('tmdbId')->toArray();
 
-            // Searching for movies in the database by TMDB IDs and loading timecodes if necessary
-            $dbMovies = Movie::query()
-                ->select(['id', 'slug', 'tmdb_id'])
-                ->tmdbIds($tmdbIds)
-                ->when($needsTimecodeId && $user, function ($q) use ($user) {
-                    $q->with(['timecodes' => fn($q) => $q->select(['id', 'movie_id', 'user_id'])->userId($user->id)]);
-                })
-                ->get()
-                ->keyBy(fn($m) => $m->tmdb_id);
+            foreach (MovieType::cases() as $itemType) {
+                $items = $movies->where('type', $itemType);
+                if ($items->isEmpty()) continue;
 
-            $movies->each(function (MovieSearchData $item) use ($user, $dbMovies, $needsMovieId, $needsTimecodeId) {
-                if ($movie = $dbMovies->get($item->tmdbId)) {
+                // Searching for movies in the database by TMDB IDs and loading timecodes if necessary.
+                // Timecodes of TV series are added per episode, so the user's timecode is given only for movies.
+                $withTimecodes = $needsTimecodeId && $user && $itemType === MovieType::MOVIE;
+
+                $dbMovies = Movie::query()
+                    ->select(['id', 'slug', 'type', 'tmdb_id'])
+                    ->tmdbIds($items->pluck('tmdbId')->all(), $itemType)
+                    ->when($withTimecodes, function ($q) use ($user) {
+                        $q->with(['timecodes' => fn($q) => $q->select(['id', 'movie_id', 'user_id'])->userId($user->id)]);
+                    })
+                    ->get()
+                    ->keyBy(fn($m) => $m->tmdb_id);
+
+                $items->each(function (MovieSearchData $item) use ($dbMovies, $needsMovieId, $withTimecodes) {
+                    $movie = $dbMovies->get($item->tmdbId);
+                    if (!$movie) return;
 
                     if ($needsMovieId) {
                         $item->id = $movie->id;
                         $item->slug = $movie->slug;
                     }
 
-                    if ($needsTimecodeId && $user && $movie->relationLoaded('timecodes')) {
+                    if ($withTimecodes && $movie->relationLoaded('timecodes')) {
                         $item->timecodeId = $movie->timecodes->first()?->id;
                     }
-                }
-            });
+                });
+            }
         }
 
         return $movies;
+    }
+
+    /**
+     * Fills the year of the last episode for TV series from the search (TMDB search does not return it).
+     * Imported series take it from the database, the rest from the TMDB details (cached for a day).
+     * endYear stays null while the series is still airing.
+     *
+     * @param Collection<int, MovieSearchData> $movies
+     */
+    private function fillTvEndYears(Collection $movies): void
+    {
+        $series = $movies->where('type', MovieType::TV)->keyBy('tmdbId');
+        if ($series->isEmpty()) return;
+
+        $endYears = Movie::query()
+            ->select(['tmdb_id', 'end_date'])
+            ->tmdbIds($series->keys()->all(), MovieType::TV)
+            ->get()
+            ->mapWithKeys(fn(Movie $m) => [$m->tmdb_id => $m->end_date?->year])
+            ->all();
+
+        // Not imported series: from the cache or TMDB
+        $missing = $series->keys()->diff(array_keys($endYears))->values();
+        if ($missing->isNotEmpty()) {
+            $cached = Cache::many($missing->map(fn($id) => MovieCacheKey::tvEndYear($id))->all());
+
+            $toFetch = [];
+            foreach ($missing as $id) {
+                $value = $cached[MovieCacheKey::tvEndYear($id)] ?? null;
+                if (is_array($value)) $endYears[$id] = $value['end_year'];
+                else $toFetch[] = $id;
+            }
+
+            foreach (app(TmdbClient::class)->tvDetailsMany($toFetch) as $id => $details) {
+                if (!$details) continue;
+
+                $endDate = $this->tvEndDate($details);
+                $endYears[$id] = $endDate ? Carbon::parse($endDate)->year : null;
+                Cache::put(MovieCacheKey::tvEndYear($id), ['end_year' => $endYears[$id]], Carbon::now()->addDay());
+            }
+        }
+
+        $series->each(function (MovieSearchData $item) use ($endYears) {
+            $item->endYear = $endYears[$item->tmdbId] ?? null;
+        });
     }
 
     /**
@@ -200,17 +298,18 @@ class MovieService
      * @param int $tmdbId
      * @param string|null $ip
      * @param bool $import
+     * @param MovieType $type movie or TV series
      * 
      * @return Movie|null
      */
-    public function getOrImport(int $tmdbId, ?string $ip = null, bool $import = true): ?Movie
+    public function getOrImport(int $tmdbId, ?string $ip = null, bool $import = true, MovieType $type = MovieType::MOVIE): ?Movie
     {
-        $cacheKey = MovieCacheKey::externalTmdbId($tmdbId);
+        $cacheKey = MovieCacheKey::externalTmdbId($tmdbId, $type);
 
         // Convert the array back to a model object without querying the database
         if ($movieData = Cache::get($cacheKey)) return Movie::fromCache($movieData);
 
-        $movie = Movie::tmdbId($tmdbId)->first();
+        $movie = Movie::tmdbId($tmdbId, $type)->first();
 
         if ($movie) {
             Cache::put($cacheKey, $movie->toCache(), Carbon::now()->addMinutes(5));
@@ -244,7 +343,7 @@ class MovieService
             RateLimiter::hit($rateKey, 60);
         }
 
-        return app()->call([$this, 'importFromTmdb'], ['tmdbId' => $tmdbId]);
+        return app()->call([$this, 'importFromTmdb'], ['tmdbId' => $tmdbId, 'type' => $type]);
     }
 
     /**
@@ -257,6 +356,7 @@ class MovieService
      * @param AznudeService $aznudeService
      * @param GenreService $genreService
      * @param int $tmdbId
+     * @param MovieType $type
      * 
      * @return Movie|null
      */
@@ -267,14 +367,21 @@ class MovieService
         CompanyService $companyService,
         AznudeService $aznudeService,
         GenreService $genreService,
-        int $tmdbId
+        int $tmdbId,
+        MovieType $type = MovieType::MOVIE
     ): ?Movie {
-        $movieDetails = $tmdbClient->movieDetails($tmdbId);
+        $isTv = $type === MovieType::TV;
+
+        // TV series data is brought to the form of movie data
+        $movieDetails = $tmdbClient->details($type, $tmdbId);
+        if ($isTv && $movieDetails) $movieDetails = $this->tvDetailsAsMovie($movieDetails);
         if (empty($movieDetails['release_date'])) throw ApiException::notFound();
 
-        $movieTranslations = $tmdbClient->movieTranslations($tmdbId);
+        $movieTranslations = $tmdbClient->translations($type, $tmdbId);
         if (!$movieDetails || !$movieTranslations) return null;
-        $infoImdb = $imdbParserService->info($movieDetails['imdb_id']);
+        if ($isTv) $movieTranslations = $this->tvTranslationsAsMovie($movieTranslations);
+
+        $infoImdb = !empty($movieDetails['imdb_id']) ? $imdbParserService->info($movieDetails['imdb_id']) : null;
 
         $aznude = !empty($movieDetails['release_date']) && !empty($movieDetails['title']) ? $aznudeService->search(
             $movieDetails['title'],
@@ -284,7 +391,7 @@ class MovieService
         // Get the movie genres, creating the missing ones
         $genres = $genreService->getOrCreateFromTmdb($movieDetails['genres'] ?? []);
 
-        $movie = DB::transaction(function () use ($movieDetails, $movieTranslations, $companyService, $infoImdb, $aznude, $genres) {
+        $movie = DB::transaction(function () use ($type, $isTv, $movieDetails, $movieTranslations, $companyService, $infoImdb, $aznude, $genres) {
             // Saving the movie to the database
             $originalLangCode = strtolower($movieDetails['original_language']);
 
@@ -294,15 +401,20 @@ class MovieService
                     $movieDetails['title'] ?? $movieDetails['original_title'] ?? null,
                     Carbon::parse($movieDetails['release_date'])->year
                 ),
+                'type' => $type,
                 'tmdb_id' => $movieDetails['id'],
                 'imdb_id' => $movieDetails['imdb_id'] ?? null,
                 'lang_code' => $originalLangCode,
-                'duration' => $movieDetails['runtime'] * 60,
+                'duration' => !empty($movieDetails['runtime']) ? $movieDetails['runtime'] * 60 : null,
                 'rating_imdb' => $infoImdb->rating ?? null,
                 'release_date' => !empty($movieDetails['release_date']) ? $movieDetails['release_date'] : null,
+                'end_date' => $isTv ? $this->tvEndDate($movieDetails) : null,
+                'seasons_count' => $movieDetails['number_of_seasons'] ?? null,
                 'aznude_is_nude' => $aznude?->isNude,
                 'aznude_slug' => $aznude?->slug,
             ]);
+
+            if ($isTv) $this->syncTvSeasons($movie->id, $movieDetails['seasons'] ?? []);
 
             $now = Carbon::now();
 
@@ -362,6 +474,19 @@ class MovieService
                     role: MovieCompanyRole::DISTRIBUTOR
                 );
             }
+
+            // For TV series without distributors on IMDB, the TMDB networks are the distributors
+            if (empty($infoImdb->distributors)) {
+                foreach ($movieDetails['networks'] ?? [] as $network) {
+                    if (empty($network['name'])) continue;
+
+                    $insertData[] = $companyService->movieCompanyInsert(
+                        movie: $movie,
+                        company: $companyService->getOrCreateCompany($network['name'], $network['origin_country'] ?? null),
+                        role: MovieCompanyRole::DISTRIBUTOR
+                    );
+                }
+            }
             if (!empty($insertData)) MovieCompany::insert($insertData);
             $insertData = [];
 
@@ -378,8 +503,8 @@ class MovieService
         );
 
         // Asynchronous addition of localized images and videos to a movie
-        AddImagesToMovie::dispatch($movie->id, $movieDetails['id'])->delay(Carbon::now()->addSeconds(mt_rand(2, 120)));
-        AddVideosToMovie::dispatch($movie->id, $movieDetails['id'])->delay(Carbon::now()->addSeconds(mt_rand(2, 120)));
+        AddImagesToMovie::dispatch($movie->id, $movieDetails['id'], $type)->delay(Carbon::now()->addSeconds(mt_rand(2, 120)));
+        AddVideosToMovie::dispatch($movie->id, $movieDetails['id'], $type)->delay(Carbon::now()->addSeconds(mt_rand(2, 120)));
 
         // Time lock for updating data if it is missing
         foreach (
@@ -453,12 +578,13 @@ class MovieService
      * @param string $langCode
      * @return MoviePreviewData|null
      */
-    public function searchTimecodes(string $title, ?int $year = null, ?string $langCode = null): ?MoviePreviewData
+    public function searchTimecodes(string $title, ?int $year = null, ?string $langCode = null, ?MovieType $type = null): ?MoviePreviewData
     {
         $langCode ??= Language::default();
 
-        $movie = Cache::remember(MovieCacheKey::preview($title, $year), Carbon::now()->addMinutes(5), function () use ($title, $year) {
+        $movie = Cache::remember(MovieCacheKey::preview($title, $year, $type), Carbon::now()->addMinutes(5), function () use ($title, $year, $type) {
             $movie = Movie::findByTitlesYear(MovieHelper::getTitles($title)->all(), $year)
+                ->when($type, fn($q) => $q->where('type', $type->value))
                 ->whereHas('timecodes', function ($q) {
                     $q->whereHas('user', fn($u) => $u->whereNull('deleted_at'));
                 })
@@ -478,7 +604,9 @@ class MovieService
 
         return new MoviePreviewData(
             id: $movie->id,
+            type: $movie->type,
             releaseYear: $movie->release_date?->year,
+            endYear: $movie->end_date?->year,
             title: $translation->title ?? $originalTranslation?->title,
             originalTitle: $originalTranslation?->title,
             posterPath: $translation->poster_path ?? $originalTranslation?->poster_path,
@@ -504,41 +632,46 @@ class MovieService
         $langCode ??= Language::default();
 
         // Checking the age of a movie
-        $isNew = MovieHelper::isNew($movie->release_date);
+        $isNew = MovieHelper::isNew($movie->newnessDate());
 
         // Productions hazard
         if ($productions->isEmpty()) return MovieCheckRecommendationData::fromLang(
             color: 'red',
             key: $isNew ? 'NoProductionYear' : 'NoProduction',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         $prodHazardHigh = $productions->contains('hazardLevel', MovieCompanData::HAZARD_HIGH);
         if ($prodHazardHigh) return MovieCheckRecommendationData::fromLang(
             color: 'red',
             key: $isNew ? 'ProductionYear' : 'Production',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         // Checking for bans and sanctions
         if ($sanctionCounts->bans > 0 || $sanctionCounts->strikes > 0) return MovieCheckRecommendationData::fromLang(
             color: 'red',
             key: 'Sanction',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         // Distributors hazard
         if ($distributors->isEmpty()) return MovieCheckRecommendationData::fromLang(
             color: $isNew ? 'red' : 'yellow',
             key: $isNew ? 'NoDistributorYear' : 'NoDistributor',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         $distHazard = $distributors->max('hazardLevel') ?? 0;
         if ($distHazard > 0) return MovieCheckRecommendationData::fromLang(
             color: $isNew ? 'red' : 'yellow',
             key: $isNew ? 'DistributorYear' : 'Distributor',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         // Productions with moderate hazard (together with a new movie it is red)
@@ -546,21 +679,156 @@ class MovieService
         if ($prodHazardModerate) return MovieCheckRecommendationData::fromLang(
             color: $isNew ? 'red' : 'yellow',
             key: $isNew ? 'ProductionModerateYear' : 'ProductionModerate',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         // Year
         if ($isNew) return MovieCheckRecommendationData::fromLang(
             color: 'yellow',
             key: 'Year',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
 
         return MovieCheckRecommendationData::fromLang(
             color: 'green',
             key: 'Safe',
-            langCode: $langCode
+            langCode: $langCode,
+            isTv: $movie->isTv()
         );
+    }
+
+    /**
+     * Types of movie data that are missing or outdated and need to be refreshed.
+     *
+     * @param Movie $movie
+     * @param Collection $contentRatings
+     * @param Collection $distributors
+     * @return RefreshMovieDataType[]
+     */
+    public function refreshTypes(Movie $movie, Collection $contentRatings, Collection $distributors): array
+    {
+        $types = [];
+        if ($contentRatings->isEmpty()) $types[] = RefreshMovieDataType::IMDB_CONTENT_RATINGS;
+        if ($distributors->isEmpty() || !$movie->rating_imdb) $types[] = RefreshMovieDataType::IMDB_INFO;
+
+        if ($movie->aznude_slug === null) $types[] = RefreshMovieDataType::AZNUDE;
+
+        // New episodes of a TV series that is still in production
+        if ($movie->isAiring() && $movie->updated_at?->lt(Carbon::now()->subDays(3))) {
+            $types[] = RefreshMovieDataType::TMDB_TV_STATUS;
+        }
+
+        return $types;
+    }
+
+    /**
+     * Brings the TMDB details of a TV series to the form of movie details.
+     *
+     * @param array $details
+     * @return array
+     */
+    private function tvDetailsAsMovie(array $details): array
+    {
+        return array_merge($details, [
+            'title' => $details['name'] ?? null,
+            'original_title' => $details['original_name'] ?? null,
+            'release_date' => $details['first_air_date'] ?? null,
+            // Duration of an episode
+            'runtime' => $details['episode_run_time'][0] ?? $details['last_episode_to_air']['runtime'] ?? null,
+            'imdb_id' => $details['external_ids']['imdb_id'] ?? null,
+        ]);
+    }
+
+    /**
+     * Brings the TMDB translations of a TV series to the form of movie translations (data.name -> data.title).
+     *
+     * @param array $translations
+     * @return array
+     */
+    private function tvTranslationsAsMovie(array $translations): array
+    {
+        $translations['translations'] = collect($translations['translations'] ?? [])
+            ->map(function ($t) {
+                $t['data']['title'] = $t['data']['name'] ?? null;
+                return $t;
+            })
+            ->all();
+
+        return $translations;
+    }
+
+    /**
+     * The date of the last episode of a finished TV series, null while it is still airing.
+     *
+     * @param array $details TMDB details of the TV series
+     * @return string|null
+     */
+    private function tvEndDate(array $details): ?string
+    {
+        if ($details['in_production'] ?? true) return null;
+
+        return !empty($details['last_air_date']) ? $details['last_air_date'] : null;
+    }
+
+    /**
+     * Saves the seasons of a TV series from TMDB details: only the seasons that have already started
+     * (the rest appear on the next refresh), the seasons that are no longer in TMDB are deleted.
+     *
+     * @param int $movieId
+     * @param array $tmdbSeasons 'seasons' from TMDB TV series details
+     */
+    public function syncTvSeasons(int $movieId, array $tmdbSeasons): void
+    {
+        $rows = collect($tmdbSeasons)
+            // Season 0 is specials on TMDB: they are not supported
+            ->filter(fn($s) => ($s['season_number'] ?? 0) > 0
+                && ($s['episode_count'] ?? 0) > 0
+                && !empty($s['air_date'])
+                && !Carbon::parse($s['air_date'])->isFuture())
+            ->map(fn($s) => [
+                'movie_id' => $movieId,
+                'season' => (int) $s['season_number'],
+                'episode_count' => (int) $s['episode_count'],
+                'release_date' => $s['air_date'],
+            ])
+            ->unique('season')
+            ->values();
+
+        DB::transaction(function () use ($movieId, $rows) {
+            TvSeason::where('movie_id', $movieId)->whereNotIn('season', $rows->pluck('season')->all())->delete();
+            if ($rows->isNotEmpty()) {
+                TvSeason::upsert($rows->all(), ['movie_id', 'season'], ['episode_count', 'release_date']);
+            }
+        });
+    }
+
+    /**
+     * Updates the data of a TV series that changes over time: the end of the series, number of seasons.
+     *
+     * @param Movie $movie
+     */
+    public function refreshTvStatus(Movie $movie): void
+    {
+        if (!$movie->isTv() || !$movie->tmdb_id) return;
+
+        $details = app(TmdbClient::class)->details(MovieType::TV, $movie->tmdb_id);
+        if (!$details) return;
+
+        DB::transaction(function () use ($movie, $details) {
+            Movie::whereKey($movie->id)->update([
+                'end_date' => $this->tvEndDate($details),
+                'seasons_count' => $details['number_of_seasons'] ?? null,
+                'updated_at' => Carbon::now(),
+            ]);
+
+            $this->syncTvSeasons($movie->id, $details['seasons'] ?? []);
+        });
+
+        Cache::forget(MovieCacheKey::id($movie->id));
+        Cache::forget(MovieCacheKey::slug($movie->slug));
+        Cache::forget(MovieCacheKey::externalTmdbId($movie->tmdb_id, MovieType::TV));
     }
 
     /**
@@ -603,6 +871,8 @@ class MovieService
                         id: $movie->id,
                         tmdbId: $movie->tmdb_id,
                         slug: $movie->slug,
+                        type: $movie->type,
+                        endYear: $movie->end_date?->year,
                         ratingImdb: $movie->rating_imdb,
                         releaseYear: $movie->release_date?->year,
                         title: $translation?->title ?? $original?->title,
@@ -669,6 +939,8 @@ class MovieService
                         id: $movie->id,
                         tmdbId: $movie->tmdb_id,
                         slug: $movie->slug,
+                        type: $movie->type,
+                        endYear: $movie->end_date?->year,
                         ratingImdb: $movie->rating_imdb,
                         releaseYear: $movie->release_date->year,
                         title: $translation?->title ?? $original?->title,
@@ -693,6 +965,8 @@ class MovieService
      */
     private function applyListFilters(Builder $query, MovieListFilterData $filters): void
     {
+        if ($filters->type !== null) $query->where('type', $filters->type->value);
+
         // The movie must have all the genres
         foreach ($filters->genres as $genre) {
             $query->whereHas('genres', fn($q) => $q->where('slug', $genre));
@@ -719,6 +993,9 @@ class MovieService
     {
         $newSince = MovieHelper::newSince();
 
+        // For TV series, the date of the last episode
+        $newnessDate = DB::raw("CASE WHEN movies.type = 'tv' AND movies.end_date IS NULL THEN CURRENT_DATE ELSE COALESCE(movies.end_date, movies.release_date) END");
+
         $production = fn(Builder $q) => $q->where('role_id', MovieCompanyRole::PRODUCTION->value);
         $highHazardProduction = fn(Builder $q) => $this->whereHazardCompany($production($q), MovieCompanData::HAZARD_HIGH);
         $moderateHazardProduction = fn(Builder $q) => $this->whereHazardCompany($production($q), MovieCompanData::HAZARD_MODERATE);
@@ -742,28 +1019,28 @@ class MovieService
 
         match ($recommendation) {
             MovieRecommendation::GREEN => $baseSafe($query)
-                ->where('release_date', '<=', $newSince)
+                ->where($newnessDate, '<=', $newSince)
                 ->whereDoesntHave('companies', $moderateHazardProduction)
                 ->where(fn(Builder $q) => $distributorSafe($q)),
 
             // Old with unsafe distributors, or safe distributors and (new or old with moderate hazard production)
             MovieRecommendation::YELLOW => $baseSafe($query)->where(fn(Builder $q) => $q
-                ->where(fn(Builder $q) => $distributorUnsafe($q->where('release_date', '<=', $newSince)))
+                ->where(fn(Builder $q) => $distributorUnsafe($q->where($newnessDate, '<=', $newSince)))
                 ->orWhere(fn(Builder $q) => $distributorSafe($q)->where(fn(Builder $q) => $q
                     ->where(fn(Builder $q) => $q
-                        ->where('release_date', '>', $newSince)
+                        ->where($newnessDate, '>', $newSince)
                         ->whereDoesntHave('companies', $moderateHazardProduction))
                     ->orWhere(fn(Builder $q) => $q
-                        ->where('release_date', '<=', $newSince)
+                        ->where($newnessDate, '<=', $newSince)
                         ->whereHas('companies', $moderateHazardProduction))))),
 
             MovieRecommendation::RED => $query->where(fn(Builder $q) => $q
                 ->whereDoesntHave('companies', $production)
                 ->orWhereHas('companies', $highHazardProduction)
                 ->orWhereHas('sanctions', $sanction)
-                ->orWhere(fn(Builder $q) => $distributorUnsafe($q->where('release_date', '>', $newSince)))
+                ->orWhere(fn(Builder $q) => $distributorUnsafe($q->where($newnessDate, '>', $newSince)))
                 ->orWhere(fn(Builder $q) => $q
-                    ->where('release_date', '>', $newSince)
+                    ->where($newnessDate, '>', $newSince)
                     ->whereHas('companies', $moderateHazardProduction))),
         };
     }

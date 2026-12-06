@@ -24,8 +24,9 @@ class AznudeService
             if ($year) {
                 $dates = array_map('trim', explode('-', (string) $movie['date']));
 
+                // "2011" - one year, "2008 - 2013" - TV series, "2011-" - TV series that is still airing
                 $from = (int) $dates[0];
-                $to = isset($dates[1]) ? (int) $dates[1] : $from;
+                $to = !isset($dates[1]) ? $from : ($dates[1] === '' ? PHP_INT_MAX : (int) $dates[1]);
 
                 if ($year < $from || $year > $to) {
                     return false;

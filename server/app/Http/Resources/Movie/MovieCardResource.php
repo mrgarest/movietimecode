@@ -20,8 +20,10 @@ class MovieCardResource extends JsonResource
         return [
             'id' => $this->id,
             'slug' => $this->slug,
+            'type' => $this->type->value,
             'rating_imdb' => $this->ratingImdb,
             'release_year' => $this->releaseYear,
+            'end_year' => $this->endYear,
             'title' => $this->title ?? $this->originalTitle,
             'poster_url' => $this->posterUrl,
             'trailer' => $this->trailer

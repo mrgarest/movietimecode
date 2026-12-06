@@ -1,4 +1,5 @@
 import { ServerResponse } from "./response";
+import { MovieType } from "@/enums/movie";
 
 export interface MovieSearchResponse extends ServerResponse {
   id: number;
@@ -8,9 +9,11 @@ export interface MovieSearchResponse extends ServerResponse {
 export interface MovieSearchItem {
   id?: number | null;
   slug?: string | null;
+  type: MovieType;
   tmdb_id: number;
   timecode_id?: number | null;
   release_year: number | null;
+  end_year?: number | null;
   title: string | null;
   original_title: string;
   poster_url: string | null;
@@ -19,15 +22,19 @@ export interface MovieSearchItem {
 export interface MovieImportResponse extends ServerResponse {
   id: number;
   slug: string;
+  type: MovieType;
   tmdb_id: number;
 }
 
 export interface MovieCheckResponse extends ServerResponse {
   id: number;
   slug: string;
+  type: MovieType;
   release: {
     hazard: boolean;
     release_date: string;
+    // TV series: the date of the last episode of a finished series (null while it is still airing)
+    end_date: string | null;
   } | null;
   productions: MovieCheckCompany[] | null;
   distributors: MovieCheckCompany[] | null;
@@ -61,7 +68,9 @@ export interface ImdbContentRating {
 
 export interface MovieSearchTimecodesResponse extends ServerResponse {
   id: number;
+  type: MovieType;
   release_year: number | null;
+  end_year: number | null;
   title: string | null;
   original_title: string;
   poster_url: string | null;

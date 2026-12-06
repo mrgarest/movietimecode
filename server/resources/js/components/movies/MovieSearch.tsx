@@ -1,5 +1,8 @@
 import { Input } from "@/components/ui/input";
 import { MovieSearchItem, MovieSearchResponse } from "@/types/movie";
+import { useTranslation } from "react-i18next";
+import { formatYears } from "@/utils/movie";
+import { MovieTypeIcon } from "@/components/movies/MovieTypeIcon";
 import { cn } from "@/lib/utils";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -18,6 +21,7 @@ interface RootProps {
 }
 
 export default function MovieSearch({ inputSize = "default", placeholder, className, onSelected }: RootProps) {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [query, setQuery] = useState<string>('');
     const [debouncedQuery] = useDebounce(query, 1000);
@@ -77,8 +81,9 @@ export default function MovieSearch({ inputSize = "default", placeholder, classN
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.3, ease: "easeInOut" }}
                         className="absolute left-0 right-0 w-full bg-secondary border border-border rounded-b-2xl overflow-hidden z-20 shadow-xl">
+                        {/* The height follows the results (up to 18.5rem), so one movie leaves no empty space */}
                         <div>
-                            {isActuallyLoading ? <Spinner className="mx-auto my-4" /> : <ScrollArea className="h-74">{movies.map((item, index) => <div
+                            {isActuallyLoading ? <Spinner className="mx-auto my-4" /> : <ScrollArea className="max-h-74 [&>[data-slot=scroll-area-viewport]]:max-h-74">{movies.map((item, index) => <div
                                 key={index}
                                 onClick={() => handleSelect(item)}
                                 className="flex items-center gap-3 p-3 cursor-pointer hover:bg-input duration-200 select-none text-left"
@@ -90,10 +95,13 @@ export default function MovieSearch({ inputSize = "default", placeholder, classN
                                 />
                                 <div className="flex flex-col overflow-hidden">
                                     <div>
-                                        <span className="text-sm font-semibold">{item.title || item.original_title}</span>
-                                        <span className="text-xs text-muted-foreground ml-1">{item.release_year}</span>
+                                        <span className={cn("text-sm font-semibold", !item.title && "inline-flex items-center gap-1")}>
+                                            {!item.title && <MovieTypeIcon type={item.type} />}
+                                            {item.title || item.original_title}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground ml-1">{formatYears(t, item.type, item.release_year, item.end_year)}</span>
                                     </div>
-                                    {item.title && <span className="text-xs text-muted-foreground italic">{item.original_title}</span>}
+                                    {item.title && <span className="flex items-center gap-1 text-xs text-muted-foreground font-medium"><MovieTypeIcon type={item.type} /><span className="truncate">{item.original_title}</span></span>}
                                 </div>
                             </div>)}</ScrollArea>}
                         </div>

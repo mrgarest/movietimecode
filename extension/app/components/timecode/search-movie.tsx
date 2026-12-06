@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { MovieSearchResponse, MovieSearchItem } from "@/types/movie";
 import { logout } from "@/utils/user";
 import i18n from "@/lib/i18n";
+import { formatYears } from "@/utils/movie";
+import { MovieTypeIcon } from "@/app/components/timecode/movie-type-icon";
+import { cn } from "@/lib/utils";
 
 interface RootProps {
     query: string;
@@ -120,9 +123,12 @@ export default function SearchMoviePage({ query, year = null, movieId = null, on
                         src={item.poster_url || chrome.runtime.getURL("images/not_found_poster.webp")} />
                     <div className="space-y-1">
                         <div>
-                            <span className="text-sm font-semibold">{item.title ? item.title : item.original_title}</span> <span className="text-xs text-muted-foreground">({item.release_year})</span>
+                            <span className={cn("text-sm font-semibold", item.title == null && "inline-flex items-center gap-1")}>
+                                {item.title == null && <MovieTypeIcon type={item.type} />}
+                                {item.title ? item.title : item.original_title}
+                            </span> <span className="text-xs text-muted-foreground">({formatYears(item.type, item.release_year, item.end_year)})</span>
                         </div>
-                        {item.title != null && <h2 className="text-sm text-muted-foreground font-medium">{item.original_title}</h2>}
+                        {item.title != null && <h2 className="flex items-center gap-1 text-sm text-muted-foreground font-medium"><MovieTypeIcon type={item.type} />{item.original_title}</h2>}
                     </div>
                 </div>)}
             </div>

@@ -2,6 +2,7 @@
 
 namespace App\DTO\Timecode;
 
+use App\Enums\MovieType;
 use Illuminate\Support\Collection;
 
 readonly class TimecodeEditorData
@@ -19,7 +20,13 @@ readonly class TimecodeEditorData
         public Collection $segments,
 
         /** @var array<int>|null */
-        public ?array $contentClassifications = null
+        public ?array $contentClassifications = null,
+
+        public MovieType $type = MovieType::MOVIE,
+
+        // Episode of a TV series
+        public ?int $season = null,
+        public ?int $episode = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -33,6 +40,9 @@ readonly class TimecodeEditorData
             originalTitle: $data['original_title'],
             posterUrl: $data['poster_url'] ?? null,
             contentClassifications: $data['content_classifications'] ?? null,
+            type: MovieType::tryFrom($data['type'] ?? '') ?? MovieType::MOVIE,
+            season: $data['season'] ?? null,
+            episode: $data['episode'] ?? null,
             segments: collect($data['segments'])->map(fn($s) => TimecodeSegmentData::fromArray($s))
         );
     }

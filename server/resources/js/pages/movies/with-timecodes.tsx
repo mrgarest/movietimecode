@@ -33,7 +33,7 @@ export default function MovieWithTimecodesPage({ movies, filters, selectedGenres
             .filter((g): g is MovieGenre => !!g);
 
         router.push({
-            url: query ? `/movies/timecodes?${query}` : '/movies/timecodes',
+            url: query ? `/timecodes?${query}` : '/timecodes',
             props: (props) => ({ ...props, filters: normalized, selectedGenres: nextSelectedGenres }),
             preserveScroll: true,
             preserveState: true,

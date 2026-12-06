@@ -4,6 +4,7 @@ namespace App\DTO\Movie;
 
 use App\Enums\MovieRecommendation;
 use App\Enums\MovieSort;
+use App\Enums\MovieType;
 
 /**
  * Filters of the movie list with timecodes.
@@ -21,6 +22,8 @@ class MovieListFilterData
         public ?int $yearTo = null,
         public ?float $rating = null,
         public MovieSort $sort = MovieSort::ADDED,
+        // Only movies or only TV series, both if null
+        public ?MovieType $type = null,
     ) {
         $this->genres = collect($genres)->unique()->sort()->values()->all();
 
@@ -53,6 +56,7 @@ class MovieListFilterData
             sort: is_string($query['sort'] ?? null)
                 ? (MovieSort::tryFrom($query['sort']) ?? MovieSort::ADDED)
                 : MovieSort::ADDED,
+            type: is_string($query['type'] ?? null) ? MovieType::tryFrom($query['type']) : null,
         );
     }
 
@@ -73,6 +77,7 @@ class MovieListFilterData
             'year_to' => $this->yearTo,
             'rating' => $this->rating,
             'sort' => $this->sort->value,
+            'type' => $this->type?->value,
         ];
     }
 

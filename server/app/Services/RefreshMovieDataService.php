@@ -49,6 +49,7 @@ class RefreshMovieDataService
             RefreshMovieDataType::IMDB_INFO => $this->handleImdbInfo($movieId),
             RefreshMovieDataType::IMDB_CONTENT_RATINGS => $this->handleImdbContentRatings($movieId),
             RefreshMovieDataType::AZNUDE => $this->handleAznude($movieId),
+            RefreshMovieDataType::TMDB_TV_STATUS => $this->handleTvStatus($movieId),
             default => throw new \Exception("Unsupported type")
         };
     }
@@ -136,5 +137,17 @@ class RefreshMovieDataService
             'aznude_is_nude' => $aznude->isNude,
             'aznude_slug' => $aznude->slug,
         ]);
+    }
+
+    /**
+     * Update of a TV series: the last episode, production status, number of seasons.
+     * @param int $movieId
+     */
+    private function handleTvStatus(int $movieId): void
+    {
+        $movie = Movie::find($movieId);
+        if (!$movie) return;
+
+        app(MovieService::class)->refreshTvStatus($movie);
     }
 }

@@ -1,4 +1,6 @@
 import { MovieSearchItem } from "@/types/movie";
+import { formatYears } from "@/utils/movie";
+import { MovieTypeIcon } from "../movie-type-icon";
 import { useEffect, useState } from "react";
 import config from "config";
 import { fetchSearchMovie } from "@/utils/fetch";
@@ -75,11 +77,14 @@ export default function SearchMovie({ title, year = null, heading, autoSelect = 
                         src={item.poster_url || chrome.runtime.getURL("images/not_found_poster.webp")} />
                     <div className="mt:flex mt:flex-col mt:gap-1">
                         <div>
-                            <span className="mt:text-sm mt:text-foreground mt:font-semibold">{item.title ? item.title : item.original_title}</span>
+                            <span className={cn("mt:text-sm mt:text-foreground mt:font-semibold", item.title == null && "mt:inline-flex mt:items-center mt:gap-1")}>
+                                {item.title == null && <MovieTypeIcon type={item.type} />}
+                                {item.title ? item.title : item.original_title}
+                            </span>
                             &#32;
-                            <span className="mt:text-xs mt:text-muted">({item.release_year})</span>
+                            <span className="mt:text-xs mt:text-muted">({formatYears(item.type, item.release_year, item.end_year)})</span>
                         </div>
-                        {item.title != null && <h2 className="mt:text-sm mt:text-muted mt:font-medium">{item.original_title}</h2>}
+                        {item.title != null && <h2 className="mt:flex mt:items-center mt:gap-1 mt:text-sm mt:text-muted mt:font-medium"><MovieTypeIcon type={item.type} />{item.original_title}</h2>}
                     </div>
                 </div>)}
             </div>

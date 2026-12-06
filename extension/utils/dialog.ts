@@ -25,10 +25,21 @@ export const renderDialog = (
   }
 };
 
+// Duration of the closing animation, the same as in content.css
+const CLOSE_ANIMATION_MS = 150;
+
 export const removeDialog = (container: HTMLDivElement) => {
-  if (!container.isConnected) return;
-  roots.get(container)?.unmount();
-  roots.delete(container);
-  container.remove();
+  if (!container.isConnected || container.hasAttribute("data-mt-closing")) return;
+  // The page scrolls again right away, a dialog opened meanwhile disables it again
   setDisabledScroll(false);
+  container.setAttribute("data-mt-closing", "");
+
+  const remove = () => {
+    roots.get(container)?.unmount();
+    roots.delete(container);
+    container.remove();
+  };
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) remove();
+  else setTimeout(remove, CLOSE_ANIMATION_MS);
 };

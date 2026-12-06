@@ -6,11 +6,17 @@ import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { MovieGenre, MovieListFilters, MovieListSort, MovieRecommendationColor, MovieYearRange } from '@/types/movie';
+import { MovieGenre, MovieListFilters, MovieListSort, MovieRecommendationColor, MovieType, MovieYearRange } from '@/types/movie';
 
 const SORTS: MovieListSort[] = ['added', 'release_desc', 'release_asc'];
 const RECOMMENDATIONS: MovieRecommendationColor[] = ['green', 'yellow', 'red'];
 const RATINGS = [5, 6, 7, 8];
+const TYPES: MovieType[] = ['movie', 'tv'];
+
+const TYPE_LABEL_KEYS: Record<MovieType, string> = {
+    movie: 'movies',
+    tv: 'tvSeriesPlural',
+};
 
 const SORT_LABEL_KEYS: Record<MovieListSort, string> = {
     added: 'sortAdded',
@@ -37,6 +43,7 @@ export const DEFAULT_FILTERS: MovieListFilters = {
     year_to: null,
     rating: null,
     sort: 'added',
+    type: null,
 };
 
 /**
@@ -67,6 +74,7 @@ export function filtersToQuery(filters: MovieListFilters): string {
     if (filters.year_to !== null) params.set('year_to', String(filters.year_to));
     if (filters.rating !== null) params.set('rating', String(filters.rating));
     if (filters.sort !== DEFAULT_FILTERS.sort) params.set('sort', filters.sort);
+    if (filters.type !== null) params.set('type', filters.type);
 
     return params.toString().replace(/%2C/g, ',');
 }
@@ -203,7 +211,8 @@ export function MovieListFilterSheet({ filters, genres, yearRange, onApply }: Fi
     const appliedCount = filters.genres.length
         + filters.recommendations.length
         + (filters.year_from !== null || filters.year_to !== null ? 1 : 0)
-        + (filters.rating !== null ? 1 : 0);
+        + (filters.rating !== null ? 1 : 0)
+        + (filters.type !== null ? 1 : 0);
 
     return <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetTrigger asChild>
@@ -220,6 +229,14 @@ export function MovieListFilterSheet({ filters, genres, yearRange, onApply }: Fi
                 <SheetTitle>{t('filters')}</SheetTitle>
             </SheetHeader>
             <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-6">
+                <FilterSection title={t('contentType')}>
+                    {TYPES.map(type => <FilterChip
+                        key={type}
+                        active={draft.type === type}
+                        onClick={() => update({ type: draft.type === type ? null : type })}
+                    >{t(TYPE_LABEL_KEYS[type])}</FilterChip>)}
+                </FilterSection>
+
                 <FilterSection title={t('recommendation')}>
                     {RECOMMENDATIONS.map(color => <FilterChip
                         key={color}
@@ -298,6 +315,12 @@ export function MovieListActiveFilters({ filters, selectedGenres, onChange }: Ac
     const { t } = useTranslation();
 
     const chips: { key: string, label: ReactNode, remove: Partial<MovieListFilters> }[] = [];
+
+    if (filters.type !== null) chips.push({
+        key: 'type',
+        label: t(TYPE_LABEL_KEYS[filters.type]),
+        remove: { type: null },
+    });
 
     filters.recommendations.forEach(color => chips.push({
         key: `recommendation-${color}`,

@@ -24,6 +24,9 @@ class TimecodeEditRequest extends FormRequest
         return [
             'duration' => 'required|integer|min:1',
 
+            'season' => 'nullable|integer|min:1|max:999',
+            'episode' => 'nullable|integer|min:1|max:9999',
+
             'content_classifications' => 'nullable|array',
             'content_classifications.*' => 'integer',
             

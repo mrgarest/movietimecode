@@ -15,6 +15,8 @@ class TimecodeAuthorData
         public int $dislike_count,
         public int $used_count,
         public int $segment_count,
+        public ?int $season = null,
+        public ?int $episode = null,
     ) {}
 
     public static function fromModel(MovieTimecode $timecode): self
@@ -27,7 +29,9 @@ class TimecodeAuthorData
             like_count: (int) $timecode->like_count,
             dislike_count: (int) $timecode->dislike_count,
             used_count: (int) $timecode->used_count,
-            segment_count: (int) ($timecode->segments_count ?? 0)
+            segment_count: (int) ($timecode->segments_count ?? 0),
+            season: $timecode->season,
+            episode: $timecode->episode
         );
     }
 
@@ -41,7 +45,9 @@ class TimecodeAuthorData
             like_count: $data['timecode']['like_count'],
             dislike_count: $data['timecode']['dislike_count'],
             used_count: $data['timecode']['used_count'],
-            segment_count: $data['timecode']['segment_count']
+            segment_count: $data['timecode']['segment_count'],
+            season: $data['timecode']['season'] ?? null,
+            episode: $data['timecode']['episode'] ?? null
         );
     }
 
@@ -60,6 +66,8 @@ class TimecodeAuthorData
                 'dislike_count' => $this->dislike_count,
                 'used_count' => $this->used_count,
                 'segment_count' => $this->segment_count,
+                'season' => $this->season,
+                'episode' => $this->episode,
             ],
         ];
     }

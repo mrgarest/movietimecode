@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SanctionReason, SanctionType } from "@/enums/sanction";
 import { DatePicker } from "../ui/date-picker";
 import { useState } from "react";
-import { MovieImportResponse, MovieSearchItem } from "@/types/movie";
+import { MovieImportResponse, MovieSearchItem, MovieType } from "@/types/movie";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import MovieSearch from "./MovieSearch";
 import { X } from "lucide-react";
@@ -32,6 +32,7 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
     const [selectedMovieError, setSelectedMovieError] = useState<boolean>(false);
     const [selectedMovie, setSelectedMovie] = useState<{
         id?: number | null;
+        type: MovieType;
         tmdb_id: number;
         release_year: number | null;
         title: string | null;
@@ -94,7 +95,7 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
             // A movie from the TMDB search that is not in the database yet is imported first
             let movieId = selectedMovie.id;
             if (!movieId) {
-                const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${selectedMovie.tmdb_id}/import`, { method: "POST" });
+                const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${selectedMovie.tmdb_id}/import?type=${selectedMovie.type}`, { method: "POST" });
                 movieId = data.id;
             }
 

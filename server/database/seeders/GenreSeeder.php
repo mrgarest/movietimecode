@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Services\GenreService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class GenreSeeder extends Seeder
 {
@@ -31,10 +33,19 @@ class GenreSeeder extends Seeder
         'thriller'        => ['en' => 'Thriller',        'uk' => 'Трилер'],
         'war'             => ['en' => 'War',             'uk' => 'Військовий'],
         'western'         => ['en' => 'Western',         'uk' => 'Вестерн'],
+
+        // TMDB TV series genres (the combined ones are split, see GenreService::TMDB_COMBINED)
+        'kids'            => ['en' => 'Kids',            'uk' => 'Дитячий'],
+        'news'            => ['en' => 'News',            'uk' => 'Новини'],
+        'politics'        => ['en' => 'Politics',        'uk' => 'Політика'],
+        'reality'         => ['en' => 'Reality',         'uk' => 'Реаліті-шоу'],
+        'soap'            => ['en' => 'Soap',            'uk' => 'Мильна опера'],
+        'talk'            => ['en' => 'Talk',            'uk' => 'Ток-шоу'],
     ];
 
     /**
-     * Seed TMDB movie genres with translations. Safe to run repeatedly.
+     * Seed TMDB movie and TV series genres with translations. Safe to run repeatedly:
+     * existing genres and translations are not duplicated.
      */
     public function run(): void
     {
@@ -62,5 +73,36 @@ class GenreSeeder extends Seeder
         }
 
         DB::table('genre_translations')->insertOrIgnore($translations);
+
+        $this->splitCombinedGenres();
+    }
+
+    /**
+     * Combined TMDB TV series genres ("sci-fi-fantasy" etc.) created on import before they were split:
+     * their movies are moved to the split genres, the combined genres are deleted.
+     */
+    private function splitCombinedGenres(): void
+    {
+        foreach (GenreService::TMDB_COMBINED as $combinedName => $names) {
+            $combinedId = DB::table('genres')->where('slug', Str::slug($combinedName))->value('id');
+            if (!$combinedId) continue;
+
+            $movieIds = DB::table('genre_movie')->where('genre_id', $combinedId)->pluck('movie_id');
+            $genreIds = DB::table('genres')->whereIn('slug', array_map(fn($n) => Str::slug($n), $names))->pluck('id');
+
+            DB::transaction(function () use ($combinedId, $movieIds, $genreIds) {
+                foreach ($movieIds->chunk(500) as $chunk) {
+                    $rows = [];
+                    foreach ($chunk as $movieId) {
+                        foreach ($genreIds as $genreId) $rows[] = ['genre_id' => $genreId, 'movie_id' => $movieId];
+                    }
+                    // Links that already exist are skipped
+                    DB::table('genre_movie')->insertOrIgnore($rows);
+                }
+
+                // Translations and links of the combined genre are deleted by cascade
+                DB::table('genres')->where('id', $combinedId)->delete();
+            });
+        }
     }
 }

@@ -11,6 +11,7 @@ import { LegalAgeLink } from "@/components/LegalAgeLink";
 import { TrailerModal, useTrailerModal } from "@/components/TrailerModal";
 import { PlayButton } from "@/components/PlayButton";
 import { Link } from "@inertiajs/react";
+import { formatYears } from "@/utils/movie";
 
 interface Props {
     movie: MovieDetailResponse
@@ -25,10 +26,10 @@ export default function MovieDetailPage({ movie }: Props) {
     return (<>
         <MetaTag
             noSiteName
-            title={t('seoTitleMovie', {
+            title={t(movie.type === 'tv' ? 'seoTitleTv' : 'seoTitleMovie', {
                 title: `${movie.title ?? movie.original_title}${movie.release?.release_date ? ` (${DateTime.fromISO(movie.release.release_date).year})` : ''}`
             })}
-            description={movie.overview ?? t('seoDescriptionMovie', {
+            description={movie.overview ?? t(movie.type === 'tv' ? 'seoDescriptionTv' : 'seoDescriptionMovie', {
                 title: movie.title ?? movie.original_title,
                 year: movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : 'N/A'
             })}
@@ -73,14 +74,26 @@ export default function MovieDetailPage({ movie }: Props) {
                                 <div>{movie.rating_imdb}</div>
                             </>}
 
-                            <div>{t("releaseDate")}</div>
-                            <div className={cn(movie.release?.hazard == true && "text-destructive")}>
-                                {movie.release?.release_date
-                                    ? DateTime.fromISO(movie.release.release_date)
-                                        .setLocale(i18n.language)
-                                        .toFormat('d MMMM yyyy')
-                                    : 'N/A'}
-                            </div>
+                            {movie.type === 'tv' ? <>
+                                <div>{t("releaseYears")}</div>
+                                <div className={cn(movie.release?.hazard == true && "text-destructive")}>
+                                    {formatYears(
+                                        t,
+                                        movie.type,
+                                        movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : null,
+                                        movie.release?.end_date ? DateTime.fromISO(movie.release.end_date).year : null
+                                    )}
+                                </div>
+                            </> : <>
+                                <div>{t("releaseDate")}</div>
+                                <div className={cn(movie.release?.hazard == true && "text-destructive")}>
+                                    {movie.release?.release_date
+                                        ? DateTime.fromISO(movie.release.release_date)
+                                            .setLocale(i18n.language)
+                                            .toFormat('d MMMM yyyy')
+                                        : 'N/A'}
+                                </div>
+                            </>}
 
                             <MovieCompany text={t("production")} companies={movie.productions} />
                             <MovieCompany text={t("distributors")} companies={movie.distributors} />
@@ -100,7 +113,7 @@ export default function MovieDetailPage({ movie }: Props) {
                                 <div>
                                     <LegalAgeLink
                                         href={movie.aznude.url}
-                                        className="text-sm text-yellow-500 duration-300 hover:opacity-60 cursor-pointer">{t('nudityWarning')}</LegalAgeLink>
+                                        className="text-sm text-yellow-500 duration-300 hover:opacity-60 cursor-pointer">{t(movie.type === 'tv' ? 'nudityWarningTv' : 'nudityWarning')}</LegalAgeLink>
                                 </div>
                             </>}
                         </div>
@@ -147,6 +160,7 @@ export default function MovieDetailPage({ movie }: Props) {
                 <div className="md:hidden border-t border-border" />
                 <MovieTimecode
                     movieId={movie.id}
+                    type={movie.type}
                     tmdbId={movie.tmdb_id}
                     title={movie.title ?? movie.original_title}
                     year={movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : null} />
@@ -156,7 +170,7 @@ export default function MovieDetailPage({ movie }: Props) {
                     {movie.genres && <div className="flex flex-wrap gap-2 pt-1">
                         {movie.genres.map(genre => <Link
                             key={genre.slug}
-                            href={`/movies/timecodes?genre=${encodeURIComponent(genre.slug)}`}
+                            href={`/timecodes?genre=${encodeURIComponent(genre.slug)}`}
                             className="rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground select-none duration-300 hover:opacity-60"
                         >{genre.name}</Link>)}
                     </div>}

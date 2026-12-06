@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\MovieType;
 use App\Helpers\Language;
 use App\Cache\MovieCacheKey;
 use App\Clients\TmdbClient;
@@ -19,7 +20,8 @@ class AddVideosToMovie implements ShouldQueue
 
     public function __construct(
         public int $movieId,
-        public int $tmdbId
+        public int $tmdbId,
+        public MovieType $type = MovieType::MOVIE
     ) {}
 
     public function handle(TmdbClient $tmdbClient): void
@@ -33,7 +35,7 @@ class AddVideosToMovie implements ShouldQueue
 
             if (!$translation) continue;
 
-            $videos = collect($tmdbClient->movieVideos($this->tmdbId, $tmdbLang)['results'] ?? [])
+            $videos = collect($tmdbClient->videos($this->type ?? MovieType::MOVIE, $this->tmdbId, $tmdbLang)['results'] ?? [])
                 ->filter(fn($v) => $v['site'] === 'YouTube' && $v['type'] === 'Trailer');
 
             if ($videos->isEmpty()) continue;

@@ -17,7 +17,9 @@ class MoviePreviewResource extends SuccessResource
     {
         return [
             'id' => $this->resource->id,
+            'type' => $this->resource->type->value,
             'release_year' => $this->resource->releaseYear,
+            'end_year' => $this->resource->endYear,
             'title' => $this->resource->title ?? $this->resource->originalTitle,
             'original_title' => $this->resource->originalTitle,
             'poster_url' => TmdbClient::getImageUrl('w200', $this->resource->posterPath)

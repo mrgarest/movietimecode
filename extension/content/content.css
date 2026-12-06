@@ -622,3 +622,50 @@
   transition: opacity 0.3s ease;
   pointer-events: none;
 }
+
+/* uakino TV series: the panel is inside the player block with the episode list */
+.playlists-player [data-movietimecode="control-bar"] {
+  padding-bottom: 12px;
+  line-height: normal;
+}
+
+/*********************** dialog animation ***********************/
+[data-mt-dialog] {
+  animation: mt-dialog-fade-in 0.2s ease-out;
+}
+
+[data-mt-dialog] > * {
+  animation: mt-dialog-zoom-in 0.2s ease-out;
+}
+
+[data-mt-dialog][data-mt-closing] {
+  animation: mt-dialog-fade-out 0.15s ease-in forwards;
+  pointer-events: none;
+}
+
+[data-mt-dialog][data-mt-closing] > * {
+  animation: mt-dialog-zoom-out 0.15s ease-in forwards;
+}
+
+@keyframes mt-dialog-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes mt-dialog-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes mt-dialog-zoom-in {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+}
+
+@keyframes mt-dialog-zoom-out {
+  to { opacity: 0; transform: scale(0.95) translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-mt-dialog],
+  [data-mt-dialog] > * {
+    animation: none !important;
+  }
+}

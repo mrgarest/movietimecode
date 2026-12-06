@@ -318,7 +318,7 @@ export default function MovieSanctionPage() {
                         <DialogTitle>{t('reports')}</DialogTitle>
                     </DialogHeader>
                     <div className="overflow-hidden -mb-6 -mr-6">
-                        <ScrollArea className="w-full h-66 pr-6">
+                        <ScrollArea className="w-full max-h-66 pr-6 [&>[data-slot=scroll-area-viewport]]:max-h-66">
                             <div className="space-y-3 pb-6">{selectedReports.map((item, index) => <div key={index} className={cn(
                                 "space-y-1",
                                 index > 0 && "border-t border-border pt-3")}>

@@ -35,7 +35,7 @@ class GenerateSitemap extends Command
             ->setPriority(1.0)
             ->setChangeFrequency(Url::CHANGE_FREQUENCY_DAILY));
 
-        $sitemap->add(Url::create('/movies/timecodes')
+        $sitemap->add(Url::create('/timecodes')
             ->setPriority(0.9)
             ->setChangeFrequency(Url::CHANGE_FREQUENCY_DAILY));
 
@@ -44,14 +44,14 @@ class GenerateSitemap extends Command
             ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY));
 
         // Dynamic Movie Pages
-        Movie::select(['id', 'slug', 'updated_at'])
+        Movie::select(['id', 'slug', 'type', 'updated_at'])
             ->whereHas('timecodes')
             ->orderByDesc('created_at')
             ->limit(1000)
             ->get()
             ->each(function (Movie $movie) use ($sitemap) {
                 $sitemap->add(
-                    Url::create("/movies/{$movie->slug}")
+                    Url::create($movie->path())
                         ->setLastModificationDate($movie->updated_at)
                         ->setPriority(0.8)
                         ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)

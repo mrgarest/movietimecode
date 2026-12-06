@@ -15,13 +15,19 @@ readonly class TimecodeEditData
         public Collection $segments,
 
         /** @var array<int>|null */
-        public ?array $contentClassifications = null
+        public ?array $contentClassifications = null,
+
+        // Episode of a TV series
+        public ?int $season = null,
+        public ?int $episode = null,
     ) {}
 
     public static function fromRequest(array $validated): self
     {
         return new self(
             duration: (int)$validated['duration'],
+            season: isset($validated['season']) ? (int) $validated['season'] : null,
+            episode: isset($validated['episode']) ? (int) $validated['episode'] : null,
             contentClassifications: $validated['content_classifications'] ?? null,
             segments: collect($validated['segments'] ?? [])->map(fn($s) => new TimecodeSegmentEditData(
                 id: $s['id'] ?? null,

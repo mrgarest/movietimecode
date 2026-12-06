@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\MovieCompanyRole;
 use App\Enums\MovieSort;
-use App\Enums\RefreshMovieDataType;
+use App\Enums\MovieType;
 use App\DTO\Movie\MovieListFilterData;
 use App\Exceptions\ApiException;
 use App\Helpers\RequestManager;
@@ -22,7 +22,9 @@ use App\Services\MovieSanctionService;
 use App\Services\MovieService;
 use App\Services\RefreshMovieDataService;
 use App\Services\TimecodeService;
+use App\Services\TvSeasonService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Enum;
 use Illuminate\Support\Facades\Validator;
 
 class MovieController extends Controller
@@ -32,23 +34,26 @@ class MovieController extends Controller
     ) {}
 
     /**
-     * Search for movies by title.
+     * Search for movies and TV series by title ("type" = movie | tv to search only one of them).
      */
     public function search(Request $request)
     {
-        return $this->searchResponse($request, ['movieId']);
+        $type = $request->validate(['type' => ['nullable', new Enum(MovieType::class)]])['type'] ?? null;
+
+        return $this->searchResponse($request, ['movieId'], $type ? MovieType::from($type) : null);
     }
 
     /**
-     * Search for movies by title (the movie ID is returned only with "with=movieId").
+     * Search for movies by title.
+     * Only movies: old versions of the extension do not know about TV series.
      * @deprecated used by old versions of the extension (API v2)
      */
     public function searchLegacy(Request $request)
     {
-        return $this->searchResponse($request);
+        return $this->searchResponse($request, type: MovieType::MOVIE);
     }
 
-    private function searchResponse(Request $request, array $alwaysWith = []): SuccessResource
+    private function searchResponse(Request $request, array $alwaysWith = [], ?MovieType $type = null): SuccessResource
     {
         $validated = $request->validate([
             'q' => 'required|string',
@@ -61,20 +66,37 @@ class MovieController extends Controller
         $with = array_values(array_unique(array_merge($with, $alwaysWith)));
         MovieSearchResource::setWith($with);
 
+        $query = trim(urldecode($validated['q']));
+        $page = $validated['page'] ?? 1;
+
+        // Without the year parameter the year can be typed in the query itself ("Supernatural 2010")
+        $items = isset($validated['year'])
+            ? $this->movieService->searchTmdb(title: $query, page: $page, year: $validated['year'], with: $with, type: $type)
+            : $this->movieService->searchTmdbByQuery(query: $query, page: $page, with: $with, type: $type);
+
         return new SuccessResource([
-            'items' => MovieSearchResource::collection($this->movieService->searchTmdb(
-                title: trim(urldecode($validated['q'])),
-                page: $validated['page'] ?? 1,
-                year: $validated['year'] ?? null,
-                with: $with
-            ))
+            'items' => MovieSearchResource::collection($items)
         ]);
     }
 
     /**
-     * Gives info about the movie if timecodes exist for the specified movie.
+     * Gives info about the movie if timecodes exist for the specified movie (only movies).
+     * @deprecated used by old versions of the extension (API v2)
+     */
+    public function searchTimecodesLegacy(Request $request)
+    {
+        return $this->searchTimecodesResponse($request, MovieType::MOVIE);
+    }
+
+    /**
+     * Gives info about the movie or TV series if timecodes exist for it.
      */
     public function searchTimecodes(Request $request)
+    {
+        return $this->searchTimecodesResponse($request);
+    }
+
+    private function searchTimecodesResponse(Request $request, ?MovieType $type = null): MoviePreviewResource
     {
         $validated = $request->validate([
             'q' => 'required|string',
@@ -83,7 +105,8 @@ class MovieController extends Controller
 
         $data = $this->movieService->searchTimecodes(
             title: trim(urldecode($validated['q'])),
-            year: $validated['year'] ?? null
+            year: $validated['year'] ?? null,
+            type: $type
         );
 
         if (!$data) throw ApiException::notFound();
@@ -99,10 +122,13 @@ class MovieController extends Controller
         int $tmdbId,
         MovieService $movieService,
     ) {
+        $type = $request->validate(['type' => ['nullable', new Enum(MovieType::class)]])['type'] ?? null;
+
         // Get the movie model
         $movie = $movieService->getOrImport(
             tmdbId: $tmdbId,
-            ip: RequestManager::getIp($request)
+            ip: RequestManager::getIp($request),
+            type: $type ? MovieType::from($type) : MovieType::MOVIE
         );
 
         if (!$movie) throw ApiException::notFound();
@@ -110,6 +136,7 @@ class MovieController extends Controller
         return new SuccessResource([
             'id' => $movie->id,
             'slug' => $movie->slug,
+            'type' => $movie->type->value,
             'tmdb_id' => $movie->tmdb_id
         ]);
     }
@@ -123,6 +150,22 @@ class MovieController extends Controller
         if (!$movie) throw ApiException::notFound();
 
         return app()->call([$this, 'checkResource'], ['movie' => $movie]);
+    }
+
+    /**
+     * Seasons of a TV series.
+     */
+    public function seasons(int $movieId, MovieService $movieService, TvSeasonService $tvSeasonService)
+    {
+        $movie = $movieService->getById($movieId);
+        if (!$movie || !$movie->isTv() || !$movie->tmdb_id) throw ApiException::notFound();
+
+        $seasons = $tvSeasonService->seasons($movie);
+        if ($seasons === null) throw ApiException::clientResponseNotReceived();
+
+        return new SuccessResource([
+            'seasons' => $seasons->map->toArray()->all(),
+        ]);
     }
 
     /**
@@ -173,12 +216,8 @@ class MovieController extends Controller
             sanctionCounts: $sanctionCounts
         );
 
-        // Starts updating data if it is missing
-        $refreshMovieDataTypes = [];
-        if ($contentRatings->isEmpty()) $refreshMovieDataTypes[] = RefreshMovieDataType::IMDB_CONTENT_RATINGS;
-        if ($distributors->isEmpty() || !$movie->rating_imdb) $refreshMovieDataTypes[] = RefreshMovieDataType::IMDB_INFO;
-        if ($movie->aznude_slug === null) $refreshMovieDataTypes[] = RefreshMovieDataType::AZNUDE;
-        if (!empty($refreshMovieDataTypes)) RefreshMovieDataService::dispatch($movie->id, $refreshMovieDataTypes);
+        // Starts updating data if it is missing or outdated
+        RefreshMovieDataService::dispatch($movie->id, $movieService->refreshTypes($movie, $contentRatings, $distributors));
 
         return new MovieCheckResource([
             'movie' => $movie,
@@ -233,12 +272,8 @@ class MovieController extends Controller
             sanctionCounts: $sanctionCounts
         );
 
-        // Starts updating data if it is missing
-        $refreshMovieDataTypes = [];
-        if ($contentRatings->isEmpty()) $refreshMovieDataTypes[] = RefreshMovieDataType::IMDB_CONTENT_RATINGS;
-        if ($distributors->isEmpty() || !$movie->rating_imdb) $refreshMovieDataTypes[] = RefreshMovieDataType::IMDB_INFO;
-        if ($movie->aznude_slug === null) $refreshMovieDataTypes[] = RefreshMovieDataType::AZNUDE;
-        if (!empty($refreshMovieDataTypes)) RefreshMovieDataService::dispatch($movie->id, $refreshMovieDataTypes);
+        // Starts updating data if it is missing or outdated
+        RefreshMovieDataService::dispatch($movie->id, $movieService->refreshTypes($movie, $contentRatings, $distributors));
 
         return new MovieDetailResource([
             'movie' => $movie,
@@ -267,6 +302,7 @@ class MovieController extends Controller
             'year_to' => $yearRule,
             'rating' => 'nullable|numeric|min:0|max:10',
             'sort' => 'nullable|string|in:' . implode(',', array_column(MovieSort::cases(), 'value')),
+            'type' => ['nullable', new Enum(MovieType::class)],
         ]);
 
         $filters = MovieListFilterData::fromQuery($validated);

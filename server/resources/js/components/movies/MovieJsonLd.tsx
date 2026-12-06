@@ -1,4 +1,5 @@
 import { Head } from "@inertiajs/react";
+import { moviePath } from "@/utils/movie";
 import { MovieDetailResponse } from "@/types/movie";
 
 /**
@@ -7,9 +8,9 @@ import { MovieDetailResponse } from "@/types/movie";
 export function MovieJsonLd({ movie }: { movie: MovieDetailResponse }) {
     const data: Record<string, unknown> = {
         '@context': 'https://schema.org',
-        '@type': 'Movie',
+        '@type': movie.type === 'tv' ? 'TVSeries' : 'Movie',
         name: movie.title ?? movie.original_title,
-        url: `https://movietimecode.garest.net/movies/${movie.slug}`,
+        url: `https://movietimecode.garest.net${moviePath(movie)}`,
     };
 
     if (movie.title && movie.title !== movie.original_title) data.alternateName = movie.original_title;

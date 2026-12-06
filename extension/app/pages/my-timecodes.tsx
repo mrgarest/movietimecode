@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { movieUrl } from "@/utils/movie";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useInView } from "react-intersection-observer";
 import { Navigate } from "react-router-dom";
@@ -90,6 +91,8 @@ export default function MyTimecodesPage() {
                                 <div className="truncate" title={title}>
                                     <span className="text-base text-foreground font-semibold">{title}</span>
                                     {timecode.movie.release_year && <span className="text-xs text-muted-foreground"> ({timecode.movie.release_year})</span>}
+                                    {timecode.season != null && timecode.episode != null && <span className="text-xs text-muted-foreground"> · {i18n.t("seasonEpisodeShort", { season: timecode.season, episode: timecode.episode })}</span>}
+                                    {timecode.episodes && <span className="text-xs text-muted-foreground"> · {i18n.t("episodesCount", { count: timecode.episodes.length })}</span>}
                                 </div>
                                 <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-muted-foreground font-medium">
                                     <div>{i18n.t("segments")}</div>
@@ -102,11 +105,12 @@ export default function MyTimecodesPage() {
                             </div>
                             <div className="flex items-center gap-1">
                                 <Button size="icon" variant="ghost" className="size-8" title={i18n.t("openOnSite")}
-                                    onClick={() => goToTab({ url: `${config.baseUrl}/movies/${timecode.movie.slug}` })}>
+                                    onClick={() => goToTab({ url: movieUrl(timecode.movie) })}>
                                     <ExternalLink />
                                 </Button>
                                 <Button size="icon" variant="ghost" className="size-8" title={i18n.t("edit")}
-                                    onClick={() => goToTab({ to: `/timecode?id=${timecode.id}` })}>
+                                    // A grouped TV series opens with the choice of the episode
+                                    onClick={() => goToTab({ to: `/timecode?id=${timecode.id}${timecode.episodes ? "&select_episode=1" : ""}` })}>
                                     <Pencil />
                                 </Button>
                             </div>

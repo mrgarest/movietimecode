@@ -16,7 +16,20 @@ export interface TimecodeAuthor {
     dislike_count?: number;
     used_count?: number;
     segment_count: number;
+    // Episode of a TV series (null for movies)
+    season: number | null;
+    episode: number | null;
   };
+}
+
+export interface TimecodeEpisode {
+  season: number;
+  episode: number;
+  authors_count: number;
+}
+
+export interface TimecodeEpisodesResponse extends ServerResponse {
+  episodes: TimecodeEpisode[] | null;
 }
 
 export interface TimecodeResponse extends ServerResponse {

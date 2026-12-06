@@ -1,7 +1,9 @@
 import { ImdbContentRating, MovieCheckResponse, MovieCheckCompany, MovieSearchItem } from "@/types/movie";
+import { MovieType } from "@/enums/movie";
 import { useEffect, useState } from "react";
 import config from "config";
 import { fetchBackground, resolveMovieId } from "@/utils/fetch";
+import { formatYears, movieUrl } from "@/utils/movie";
 import { ImdbContentRatingId } from "@/enums/imdb";
 import i18n from "@/lib/i18n";
 import { event } from "@/utils/event";
@@ -9,8 +11,7 @@ import { EventType } from "@/enums/event";
 import { incrementUsage } from "@/utils/settings";
 import { cn } from "@/lib/utils";
 import { DateTime } from "luxon"
-import { Copy } from "lucide-react";
-import { copy } from "@/utils/helpers";
+import { ExternalLink } from "lucide-react";
 import { LegalAgeLink } from "../legal-age-link";
 
 interface RootProps {
@@ -69,16 +70,29 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                     <span className="mt:text-xl mt:text-foreground mt:font-semibold">{movie.title ? movie.title : movie.original_title}</span>
                     {movie.title != null && <h2 className="mt:text-sm mt:text-muted mt:font-medium">{movie.original_title}</h2>}
                 </div>
-                <Copy onClick={() => copy(`${config.baseUrl}/movies/${movieCheck.slug}`)} strokeWidth={2.5} className="mt-button-ico mt:absolute mt:right-6 mt:bottom-4" />
+                <a
+                    href={movieUrl(movieCheck)}
+                    target="_blank"
+                    rel="noopener"
+                    title={i18n.t("openOnSite")}
+                    aria-label={i18n.t("openOnSite")}
+                    className="mt:absolute mt:right-6 mt:bottom-4 mt:block mt:leading-none mt:text-foreground">
+                    <ExternalLink strokeWidth={2.5} className="mt-button-ico" />
+                </a>
             </div>
             <div className="mt:flex mt:flex-col mt:gap-4 mt:pb-6 mt:px-6 mt:overflow-auto">
                 <div className="mt:grid mt:grid-cols-[auto_1fr] mt:gap-x-3 mt:gap-y-2 mt:text-sm mt:text-foreground">
-                    <div>{i18n.t("releaseDate")}</div>
-                    <div className={cn(movieCheck.release?.hazard == true && "mt:text-destructive")}>{movieCheck.release ?
-                        DateTime.fromISO(movieCheck.release.release_date)
-                            .setLocale(i18n.language)
-                            .toFormat('d MMMM yyyy')
-                        : 'N/A'
+                    <div>{i18n.t(movieCheck.type === MovieType.TV ? "releaseYears" : "releaseDate")}</div>
+                    <div className={cn(movieCheck.release?.hazard == true && "mt:text-destructive")}>{!movieCheck.release ? 'N/A'
+                        : movieCheck.type === MovieType.TV
+                            ? formatYears(
+                                movieCheck.type,
+                                DateTime.fromISO(movieCheck.release.release_date).year,
+                                movieCheck.release.end_date ? DateTime.fromISO(movieCheck.release.end_date).year : null
+                            )
+                            : DateTime.fromISO(movieCheck.release.release_date)
+                                .setLocale(i18n.language)
+                                .toFormat('d MMMM yyyy')
                     }</div>
                     <MovieCompany text={i18n.t("production")} companies={movieCheck.productions} />
                     <MovieCompany text={i18n.t("distributors")} companies={movieCheck.distributors} />
@@ -90,7 +104,8 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                         <div>{i18n.t('strikeCount')}</div>
                         <div className="mt:text-destructive mt:font-medium">{movieCheck.sitrike_count}</div>
                     </>}
-                    {movieCheck.segments_count !== null && <>
+                    {/* "Not needed" is noted per episode, so for a TV series it says nothing about the whole series */}
+                    {movieCheck.segments_count !== null && !(movieCheck.type === MovieType.TV && movieCheck.segments_count === 0) && <>
                         <div>{i18n.t(movieCheck.segments_count !== null && movieCheck.segments_count > 0
                             ? 'timecodes_many'
                             : 'timecodes'
@@ -106,7 +121,7 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                         <div>
                             <LegalAgeLink
                                 href={movieCheck.aznude.url}
-                                className="mt:text-yellow mt:duration-300 mt:cursor-pointer mt:hover:opacity-60 mt:leading-normal">{i18n.t('nudityWarning')}</LegalAgeLink>
+                                className="mt:text-yellow mt:duration-300 mt:cursor-pointer mt:hover:opacity-60 mt:leading-normal">{i18n.t(movieCheck.type === MovieType.TV ? 'nudityWarningTv' : 'nudityWarning')}</LegalAgeLink>
                         </div>
                     </>}
                 </div>

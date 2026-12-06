@@ -17,6 +17,8 @@ class MovieTimecode extends Model
     protected $fillable = [
         'user_id',
         'movie_id',
+        'season',
+        'episode',
         'duration',
         'like_count',
         'dislike_count',
@@ -28,6 +30,8 @@ class MovieTimecode extends Model
     protected $casts = [
         'user_id' => 'int',
         'movie_id' => 'int',
+        'season' => 'int',
+        'episode' => 'int',
         'duration' => 'int',
         'like_count' => 'int',
         'dislike_count' => 'int',
@@ -72,5 +76,13 @@ class MovieTimecode extends Model
     public function scopeMovieId(Builder $query, $id): Builder
     {
         return $query->where('movie_id', $id);
+    }
+
+    /**
+     * Timecodes of a specific episode (null for movies).
+     */
+    public function scopeEpisode(Builder $query, ?int $season, ?int $episode): Builder
+    {
+        return $query->where('season', $season)->where('episode', $episode);
     }
 }

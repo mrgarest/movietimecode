@@ -22,9 +22,11 @@ class MovieCheckResource extends SuccessResource
         return [
             'id' => $movie->id,
             'slug' => $movie->slug,
+            'type' => $movie->type->value,
             'release' => $movie->release_date != null ? [
-                'hazard' => MovieHelper::isNew($movie->release_date),
+                'hazard' => MovieHelper::isNew($movie->newnessDate()),
                 'release_date' => $movie->release_date->toDateString(),
+                'end_date' => $movie->end_date?->toDateString(),
             ] : null,
             'productions' => $this->formatCompanies($this->resource['productions']),
             'distributors' => $this->formatCompanies($this->resource['distributors']),

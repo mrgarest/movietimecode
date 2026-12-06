@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\MovieType;
 use App\Cache\MovieCacheKey;
 use App\Clients\TmdbClient;
 use App\Models\MovieTranslation;
@@ -21,7 +22,8 @@ class AddImagesToMovie implements ShouldQueue
      */
     public function __construct(
         public int $movieId,
-        public int $tmdbId
+        public int $tmdbId,
+        public MovieType $type = MovieType::MOVIE
     ) {
         //
     }
@@ -31,7 +33,7 @@ class AddImagesToMovie implements ShouldQueue
      */
     public function handle(TmdbClient $tmdbClient): void
     {
-        $images = $tmdbClient->movieImages($this->tmdbId);
+        $images = $tmdbClient->images($this->type ?? MovieType::MOVIE, $this->tmdbId);
 
         // Get all translations for this movie
         $translations = MovieTranslation::where('movie_id', $this->movieId)->get();

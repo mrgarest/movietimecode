@@ -1,6 +1,8 @@
 import { fetchBackground, resolveMovieId } from "@/utils/fetch";
 import config from "config";
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { tvSeasonsQuery } from "@/app/components/timecode/episode-select";
 import { Button } from "@/app/components/ui/button";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/app/components/ui/form";
 import { Checkbox } from "@/app/components/ui/checkbox";
@@ -9,7 +11,7 @@ import { CirclePlus, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/app/components/ui/alert-dialog";
 import { z } from "zod"
 import { TimecodeTag } from "@/enums/timecode";
-import { useFieldArray, useForm } from "react-hook-form"
+import { Control, useFieldArray, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import toast from "react-hot-toast";
 import { CheckedState } from "@radix-ui/react-checkbox";
@@ -18,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { Textarea } from "@/app/components/ui/textarea";
 import { secondsToTimeHMS, timeToseconds } from "@/utils/format";
 import { MovieSearchItem } from "@/types/movie";
+import { MovieType } from "@/enums/movie";
 import { ServerResponse } from "@/types/response";
 import { logout } from "@/utils/user";
 import i18n from "@/lib/i18n";
@@ -30,12 +33,15 @@ import {
 import { ErrorCode } from "@/enums/error-code";
 import { TimecodeEditor } from "@/types/timecode";
 import { TwitchContentClassification } from "@/enums/twitch";
+import EpisodeStep from "@/app/components/timecode/episode-step";
 
 /**
  * Form validation scheme
  */
 const formSchema = z.object({
     content_classifications: z.array(z.number()),
+    season: z.string(),
+    episode: z.string(),
     duration: z.object({
         hours: z.string().min(1).max(2),
         minutes: z.string().min(1).max(2),
@@ -64,17 +70,30 @@ const formSchema = z.object({
     ),
 })
 
+type FormValues = z.infer<typeof formSchema>;
+type FormSegment = FormValues["segments"][number];
+// Fields of the form with hours, minutes and seconds
+type TimeFieldName = "duration" | `segments.${number}.start_time` | `segments.${number}.end_time`;
+
 interface RootProps {
     id: number | null;
+    // For a TV series: the editor opens with the choice of the episode,
+    // "all" - all episodes (the user's own are marked), "author" - only the episodes of the timecode author
+    selectEpisode?: "all" | "author" | null;
     movieSearch: MovieSearchItem | null;
     onMessage: (b: string) => void;
     onLoading: (b: boolean) => void;
 };
 
-export default function TimecodeEditorPage({ id = null, movieSearch = null, onMessage, onLoading }: RootProps) {
+export default function TimecodeEditorPage({ id = null, selectEpisode = null, movieSearch = null, onMessage, onLoading }: RootProps) {
     const [noTimecodes, setNoTimecodes] = useState<boolean>(false);
     const [timecodeId, setTimecodeId] = useState<number | null>(null);
     const [newMovie, setNewMovie] = useState<MovieSearchItem | null>(null);
+    const [isTv, setIsTv] = useState<boolean>(false);
+    const [tvMovieId, setTvMovieId] = useState<number | null>(null);
+    const [showEpisodeStep, setShowEpisodeStep] = useState<boolean>(false);
+    const [authorEpisodes, setAuthorEpisodes] = useState<{ id: number; season: number | null; episode: number | null }[] | null>(null);
+    const [userTimecodes, setUserTimecodes] = useState<{ id: number; season: number | null; episode: number | null }[]>([]);
     const [movie, setMovie] = useState<{
         releaseYear: number | null;
         title: string | null;
@@ -82,6 +101,9 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         posterUrl: string | null;
     } | null>(null);
     const [disabledCctIds, setDisabledCctIds] = useState<number[]>([]);
+    // Nothing is shown until the editor has loaded everything for its first screen
+    const [isReady, setReady] = useState<boolean>(false);
+    const queryClient = useQueryClient();
 
     // Default value for the data field
     const segmentValueFields = {
@@ -97,6 +119,8 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         resolver: zodResolver(formSchema),
         defaultValues: {
             content_classifications: [],
+            season: '',
+            episode: '',
             duration: secondsToTimeHMS(0),
             segments: [segmentValueFields]
         },
@@ -221,11 +245,12 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
 
         // Checking the length of the movie
         const duration = timeToseconds(values.duration.hours, values.duration.minutes, values.duration.seconds);
-        if (1800 > duration && !isDurationError) {
+        // An episode of a TV series can be much shorter than a movie
+        if ((isTv ? 300 : 1800) > duration && !isDurationError) {
             isDurationError = isError = true;
             form.setError('duration', {
                 type: "manual",
-                message: i18n.t("movieDurationIsTooShort"),
+                message: i18n.t(isTv ? "movieDurationIsTooShortTv" : "movieDurationIsTooShort"),
             });
             return;
         }
@@ -238,8 +263,16 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         }));
 
 
+        // Episode of a TV series
+        const season = parseInt(values.season, 10);
+        const episode = parseInt(values.episode, 10);
+        if (isTv && (!Number.isInteger(season) || season < 0 || !Number.isInteger(episode) || episode < 1)) {
+            isError = true;
+            form.setError('season', { type: "manual", message: i18n.t("enterSeasonEpisode") });
+        }
+
         const modifiedValues = {
-            ...values,
+            ...(isTv ? { season, episode } : {}),
             content_classifications: values.content_classifications.length > 0 ? values.content_classifications : null,
             duration: duration,
             segments: values.segments.length > 0 ? values.segments.map((tc, index) => {
@@ -258,7 +291,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                     isDurationError = isError = true;
                     form.setError('duration', {
                         type: "manual",
-                        message: i18n.t("durationMovieCannotExceedTimecodes"),
+                        message: i18n.t(isTv ? "durationMovieCannotExceedTimecodesTv" : "durationMovieCannotExceedTimecodes"),
                     });
                 }
 
@@ -306,7 +339,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
             if (timecodeId) {
                 url = `${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor`;
             } else {
-                const movieId = newMovie ? await resolveMovieId(newMovie) : null;
+                const movieId = isTv && tvMovieId ? tvMovieId : (newMovie ? await resolveMovieId(newMovie) : null);
                 if (!movieId) throw new Error("Movie not found");
                 url = `${config.baseUrl}/api/v3/movies/${movieId}/timecodes/editor/new`;
             }
@@ -326,6 +359,13 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                     break;
                 case ErrorCode.USER_DEACTIVATED:
                     onMessage(i18n.t("userDeactivated"));
+                    break;
+                case ErrorCode.TIMECODES_ALREADY_EXIST:
+                    if (isTv) {
+                        onLoading(false);
+                        form.setError('season', { type: "manual", message: i18n.t("timecodesAlreadyExistForEpisode") });
+                        return;
+                    }
                     break;
             }
 
@@ -365,29 +405,99 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
     * Retrieves data about timecodes previously added by the user, if any exist.
     */
     const initEditor = async (id: number | null, movie: MovieSearchItem | null) => {
-        let timecodeId = undefined;
-        if (movie?.timecode_id) {
-            timecodeId = movie?.timecode_id;
-        } else if (id) {
-            timecodeId = id;
+        setReady(false);
+        onLoading(true);
+        try {
+            await loadEditor(id, movie);
+        } finally {
+            onLoading(false);
+            setReady(true);
         }
+    };
+
+    /**
+     * Loads the data of the first screen of the editor: the timecode, and for a TV series the seasons and the user's episodes for the episode step.
+     */
+    const loadEditor = async (id: number | null, movie: MovieSearchItem | null) => {
+        const timecodeId = movie?.timecode_id || id || undefined;
 
         if (!timecodeId) {
             setNewMovie(movie);
+            setIsTv(movie?.type === MovieType.TV);
             setMovie(movie ? {
                 releaseYear: movie.release_year,
                 title: movie.title,
                 originalTitle: movie.original_title,
                 posterUrl: movie.poster_url,
             } : null);
+
+            // A TV series from the TMDB search is imported right away to load its seasons
+            if (movie?.type === MovieType.TV) {
+                try {
+                    const movieId = await resolveMovieId(movie);
+                    if (movieId) {
+                        setTvMovieId(movieId);
+                        await loadEpisodeStepData(movieId);
+                    }
+                    else onMessage(i18n.t("filmNotFound"));
+                } catch (e) {
+                    if (config.debug) console.error(e);
+                    onMessage(i18n.t("unknownError"));
+                }
+                setShowEpisodeStep(true);
+            }
             return;
         }
-        onLoading(true);
+        const loaded = await loadTimecode(timecodeId, false);
+        if (loaded?.type !== MovieType.TV || !selectEpisode) return;
+
+        if (selectEpisode === "author") {
+            try {
+                const response = await fetchBackground<ServerResponse & { timecodes: { id: number; season: number | null; episode: number | null }[] | null }>(
+                    `${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor/episodes`
+                );
+                if (response.success && response.timecodes) {
+                    setAuthorEpisodes(response.timecodes);
+                    setUserTimecodes(response.timecodes);
+                }
+            } catch (e) {
+                if (config.debug) console.error(e);
+            }
+        } else {
+            await loadEpisodeStepData(loaded.movieId);
+        }
+        setShowEpisodeStep(true);
+    };
+
+    /**
+     * Loads the seasons of the TV series and the user's timecodes for its episodes.
+     */
+    const loadEpisodeStepData = async (movieId: number) => {
+        await Promise.all([
+            queryClient.prefetchQuery(tvSeasonsQuery(movieId)),
+            fetchBackground<ServerResponse & { timecodes: { id: number; season: number | null; episode: number | null }[] | null }>(
+                `${config.baseUrl}/api/v3/movies/${movieId}/timecodes/my`
+            )
+                .then(response => response.success && setUserTimecodes(response.timecodes ?? []))
+                .catch(e => config.debug && console.error(e)),
+        ]);
+    };
+
+    /**
+     * Loads the timecode into the form for editing.
+     * @param timecodeId
+     */
+    const loadTimecode = async (timecodeId: number, withLoading: boolean = true): Promise<{ type: MovieType; movieId: number } | null> => {
+        let loaded: { type: MovieType; movieId: number } | null = null;
+        if (withLoading) onLoading(true);
         try {
             const response = await fetchBackground<TimecodeEditor>(`${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor`);
 
             if (response.success) {
+                loaded = { type: response.type, movieId: response.movie_id };
                 setTimecodeId(response.id);
+                setIsTv(response.type === MovieType.TV);
+                if (response.type === MovieType.TV) setTvMovieId(response.movie_id);
                 setMovie({
                     releaseYear: response.release_year,
                     title: response.title,
@@ -396,13 +506,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                 });
                 setNoTimecodes(response.segments?.length == 0);
 
-                let defaultSegment: {
-                    id: number | null;
-                    description: string,
-                    start_time: {},
-                    end_time: {},
-                    tag_id: string,
-                }[] = [];
+                const defaultSegment: FormSegment[] = [];
 
                 const detectedCctIds: TwitchContentClassification[] = [];
                 if (response?.segments) {
@@ -437,6 +541,8 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                         ])
                     ],
                     duration: secondsToTimeHMS(response.duration || 0),
+                    season: response.season != null ? String(response.season) : '',
+                    episode: response.episode != null ? String(response.episode) : '',
                     segments: defaultSegment,
                 });
             } else switch (response.error?.code) {
@@ -458,18 +564,60 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                 console.error(e);
             }
         }
-        onLoading(false);
+        if (withLoading) onLoading(false);
+        return loaded;
     };
 
     useEffect(() => {
         initEditor(id, movieSearch);
     }, [movieSearch, id]);
 
+    // Selected episode of a TV series
+    const seasonValue = form.watch("season");
+    const episodeValue = form.watch("episode");
+    const selectedSeason = seasonValue !== '' && Number.isInteger(Number(seasonValue)) ? Number(seasonValue) : null;
+    const selectedEpisode = episodeValue !== '' && Number.isInteger(Number(episodeValue)) ? Number(episodeValue) : null;
+
+    /**
+     * Clears the form for a new timecode of the episode.
+     */
+    const resetForEpisode = (season: number | null, episode: number | null) => {
+        setTimecodeId(null);
+        setNoTimecodes(false);
+        setDisabledCctIds([]);
+        form.reset({
+            content_classifications: [],
+            season: season != null ? String(season) : '',
+            episode: episode != null ? String(episode) : '',
+            duration: secondsToTimeHMS(0),
+            segments: [segmentValueFields],
+        });
+    };
+
+    /**
+     * Opens the episode chosen in the separate step: the user's timecodes of the episode are loaded, otherwise the form is cleared for a new timecode.
+     */
+    const handleConfirmEpisode = async (season: number, episode: number) => {
+        form.clearErrors("season");
+        const existing = userTimecodes.find(t => t.season === season && t.episode === episode);
+
+        // The same episode is already open
+        const isOpen = selectedSeason === season && selectedEpisode === episode && (existing ? existing.id === timecodeId : !timecodeId);
+        if (!isOpen) {
+            if (form.formState.isDirty && !window.confirm(i18n.t("unsavedChangesWillBeLost"))) return;
+
+            if (existing) await loadTimecode(existing.id);
+            else resetForEpisode(season, episode);
+        }
+
+        setShowEpisodeStep(false);
+    };
+
     /**
      * Synchronization of content classification.
      * @param segments 
      */
-    const syncClassifications = (segments: any[] = form.getValues("segments")) => {
+    const syncClassifications = (segments: FormSegment[] = form.getValues("segments")) => {
         // 1. Gather all categories that MUST be blocked (based on tags)
         const requiredIds = new Set<number>();
         segments.forEach(s => {
@@ -504,6 +652,8 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
         form.setValue("content_classifications", finalValues);
     };
 
+    if (!isReady) return null;
+
     return (
         <>
             <Form {...form}>
@@ -518,18 +668,32 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                                 <span className="text-2xl font-bold">{movie.title || movie.originalTitle}</span><span className="text-xs text-muted-foreground pt-1.5 pl-2">({movie.releaseYear})</span>
                             </div>
                             {movie.title != null && <div className="text-xs text-muted-foreground font-medium">{movie.originalTitle}</div>}
+                            {isTv && !showEpisodeStep && selectedSeason != null && selectedEpisode != null && <div className="flex items-center gap-1 pt-1">
+                                <span className="text-sm font-medium">{i18n.t("seasonEpisode", { season: selectedSeason, episode: selectedEpisode })}</span>
+                                <Button type="button" variant="link" size="sm" className="h-auto px-1.5 py-0" onClick={() => setShowEpisodeStep(true)}>
+                                    {i18n.t("change")}
+                                </Button>
+                            </div>}
                         </div>
                     </div>
+                    {isTv && !showEpisodeStep && form.formState.errors.season && <FormMessage>{form.formState.errors.season.message}</FormMessage>}
                     <hr />
                 </>}
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                {isTv && showEpisodeStep && <EpisodeStep
+                    movieId={tvMovieId}
+                    season={selectedSeason}
+                    episode={selectedEpisode}
+                    userEpisodes={userTimecodes}
+                    onlyEpisodes={authorEpisodes}
+                    onConfirm={handleConfirmEpisode} />}
+                <form onSubmit={form.handleSubmit(onSubmit)} className={cn("space-y-6", isTv && showEpisodeStep && "hidden")}>
 
                     <div className="space-y-2">
                         <div className="flex items-start gap-4 rounded-md">
                             {timeField(`duration`, form.control)}
                             <div className="space-y-1 leading-none">
-                                <Label>{i18n.t("movieDuration")}</Label>
-                                <FormDescription>{i18n.t("movieDurationDescription")}</FormDescription>
+                                <Label>{i18n.t(isTv ? "episodeDuration" : "movieDuration")}</Label>
+                                <FormDescription>{i18n.t(isTv ? "episodeDurationDescription" : "movieDurationDescription")}</FormDescription>
                             </div>
                         </div>
                         {form.formState.errors.duration && <FormMessage>{form.formState.errors.duration.message}</FormMessage>}
@@ -543,7 +707,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                             onCheckedChange={(checked) => handleNoTimecodes(checked)} />
                         <div className="space-y-1 leading-none">
                             <Label htmlFor="noTimecodes" className="cursor-pointer">{i18n.t("noTimecodesFound")}</Label>
-                            <div className="text-muted-foreground text-sm">{i18n.t("noTimecodesFoundDescription")}</div>
+                            <div className="text-muted-foreground text-sm">{i18n.t(isTv ? "noTimecodesFoundDescriptionTv" : "noTimecodesFoundDescription")}</div>
                         </div>
                     </div>
                     {!noTimecodes && (<>
@@ -708,7 +872,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                             <AlertDialogContent>
                                 <AlertDialogHeader>
                                     <AlertDialogTitle>{i18n.t("areYouSure")}</AlertDialogTitle>
-                                    <AlertDialogDescription>{i18n.t("alertDeleteTimecodes")}</AlertDialogDescription>
+                                    <AlertDialogDescription>{i18n.t(isTv ? "alertDeleteTimecodesTv" : "alertDeleteTimecodes")}</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>{i18n.t("no")}</AlertDialogCancel>
@@ -719,7 +883,8 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                     </div>
                 </form>
             </Form>
-            <div className="space-y-2 border-t mt-12 pt-6">
+            {/* FAQ about the content tags is only needed in the form, not when choosing the episode */}
+            {!(isTv && showEpisodeStep) && <div className="space-y-2 border-t mt-12 pt-6">
                 <h4 className="text-2xl font-bold">FAQ</h4>
                 <Accordion
                     type="single"
@@ -759,7 +924,7 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>
-            </div>
+            </div>}
         </>
     );
 }
@@ -769,8 +934,8 @@ export default function TimecodeEditorPage({ id = null, movieSearch = null, onMe
  * @param name 
  * @param control
  */
-function timeField(name: string, control: any) {
-    const times = ['hours', 'minutes', 'seconds'];
+function timeField(name: TimeFieldName, control: Control<FormValues>) {
+    const times = ['hours', 'minutes', 'seconds'] as const;
 
     /**
      * Formats a time value with a leading zero.
@@ -783,12 +948,12 @@ function timeField(name: string, control: any) {
     /**
      * Handler for changing the input value for time.
      */
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, field: any, ishours: boolean) => {
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, field: { onChange: (value: string) => void }, ishours: boolean) => {
         const value = e.target.value.replace(/\D/g, '');
 
         const limit = ishours ? 23 : 59;
         if (value && parseInt(value) > limit) {
-            field.onChange(limit);
+            field.onChange(String(limit));
         } else {
             field.onChange(value);
         }

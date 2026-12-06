@@ -56,7 +56,7 @@ export const resolveMovieId = async (movie: MovieSearchItem): Promise<number | n
   if (movie.id) return movie.id;
 
   const response = await fetchBackground<MovieImportResponse>(
-    `${config.baseUrl}/api/v3/movies/tmdb/${movie.tmdb_id}/import`,
+    `${config.baseUrl}/api/v3/movies/tmdb/${movie.tmdb_id}/import?type=${movie.type}`,
     { method: "POST" }
   );
   if (!response?.success) return null;

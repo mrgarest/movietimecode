@@ -16,12 +16,28 @@ class MovieHelper
      */
     public static function getTitles(string $title): Collection
     {
-        return collect(explode(' / ', $title))
+        $titles = collect(explode(' / ', $title))
             ->map(fn($t) => trim($t))
             ->filter()
-            ->prepend($title)
+            ->prepend($title);
+
+        // Pages of TV series seasons: "Supernatural 2 сезон", "Supernatural Season 2", "Supernatural (сезон 2)"
+        return $titles
+            ->merge($titles->map(fn($t) => self::withoutSeason($t)))
+            ->filter()
             ->unique()
             ->values();
+    }
+
+    /**
+     * Title without the season of a TV series: "Надприродне 2 сезон" -> "Надприродне".
+     */
+    public static function withoutSeason(string $title): string
+    {
+        $title = preg_replace('/[\s,:\-–—(\[]*\d+[\s\-]*(?:й|ий)?\s*(?:сезон|season)\b.*$/iu', '', $title);
+        $title = preg_replace('/[\s,:\-–—(\[]*(?:сезон|season)\s*\d+.*$/iu', '', $title);
+
+        return trim($title);
     }
 
     /**

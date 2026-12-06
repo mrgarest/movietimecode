@@ -1,4 +1,5 @@
 import AccordionFaqContent from "@/components/AccordionFaqContent";
+import { moviePath } from "@/utils/movie";
 import ChromeWebStoreBadge from "@/components/ChromeWebStoreBadge";
 import MovieLatestCarousel from "@/components/movies/MovieLatestCarousel";
 import MovieSearch from "@/components/movies/MovieSearch";
@@ -59,7 +60,7 @@ export default function HomePage({ latestChecked, latestTimecodes }: Props) {
         if (movie.id && movie.slug) {
             event(EventType.CHECK_MOVIE, movie.id);
             incrementMovieSearchCount();
-            router.visit(`/movies/${movie.slug}`);
+            router.visit(moviePath(movie));
             return;
         }
 
@@ -67,17 +68,17 @@ export default function HomePage({ latestChecked, latestTimecodes }: Props) {
         setSpinner(true);
 
         // If the import fails, the legacy URL with the TMDB ID shows the page if the movie exists or 404
-        let url = `/movies/${movie.tmdb_id}`;
+        let url: string | null = movie.type === 'tv' ? null : `/movies/${movie.tmdb_id}`;
         try {
-            const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${movie.tmdb_id}/import`, { method: "POST" });
+            const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${movie.tmdb_id}/import?type=${movie.type}`, { method: "POST" });
             if (data.success) {
                 event(EventType.CHECK_MOVIE, data.id);
                 incrementMovieSearchCount();
-                url = `/movies/${data.slug}`;
+                url = moviePath(data);
             }
         } finally {
             setSpinner(false);
-            router.visit(url);
+            if (url) router.visit(url);
         }
     };
 
@@ -165,7 +166,7 @@ export default function HomePage({ latestChecked, latestTimecodes }: Props) {
                 title={t('latestCheckedMovies')}
                 movies={latestChecked} />
             <MovieLatestCarousel
-                seeMoreUrl="/movies/timecodes"
+                seeMoreUrl="/timecodes"
                 title={t('latestAddedTimecodes')}
                 movies={latestTimecodes} />
         </div>

@@ -29,6 +29,8 @@ class TimecodeAuthorResource extends JsonResource
                 'dislike_count' => $this->resource->dislike_count,
                 'used_count' => $this->resource->used_count,
                 'segment_count' => $this->resource->segment_count,
+                'season' => $this->resource->season,
+                'episode' => $this->resource->episode,
             ],
         ];
     }

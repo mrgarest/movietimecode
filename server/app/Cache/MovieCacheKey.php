@@ -2,6 +2,7 @@
 
 namespace App\Cache;
 
+use App\Enums\MovieType;
 use App\Enums\RefreshMovieDataType;
 
 class MovieCacheKey
@@ -10,17 +11,22 @@ class MovieCacheKey
 
     public static function searchTmdb(string $title, int $page = 1, ?int $year = null): string
     {
-        return  self::ROT . 'search.tmdb.' . md5($title) . '.' . $page . ($year != null ? '.' . $year : '');
+        return  self::ROT . 'search.tmdb.v2.' . md5($title) . '.' . $page . ($year != null ? '.' . $year : '');
     }
 
-    public static function preview(string $title, ?int $year = null): string
+    public static function preview(string $title, ?int $year = null, ?MovieType $type = null): string
     {
-        return  self::ROT . 'search.' . md5($title) . ($year != null ? '.' . $year : '');
+        return  self::ROT . 'search.' . ($type ? $type->value . '.' : '') . md5($title) . ($year != null ? '.' . $year : '');
     }
 
-    public static function externalTmdbId(int $id): string
+    public static function tvEndYear(int $tmdbId): string
     {
-        return  self::ROT . 'external.tmdb.' . $id;
+        return self::ROT . 'tv.end_year.' . $tmdbId;
+    }
+
+    public static function externalTmdbId(int $id, MovieType $type = MovieType::MOVIE): string
+    {
+        return  self::ROT . 'external.tmdb.' . $type->value . '.' . $id;
     }
 
     public static function id(int $id): string

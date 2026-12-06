@@ -25,7 +25,7 @@ export default function HeaderNavbar() {
                 href: "https://chromewebstore.google.com/detail/oicfghfgplgplodmidellkbfoachacjb?utm_source=movietimecode",
                 target: "_blank"
             },
-            { name: t("timecodes"), href: "/movies/timecodes" },
+            { name: t("timecodes"), href: "/timecodes" },
             { name: t("faq"), href: "/faq" },
             {
                 name: "Telegram",

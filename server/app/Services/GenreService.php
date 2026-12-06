@@ -16,6 +16,15 @@ use Illuminate\Support\Str;
 class GenreService
 {
     /**
+     * Combined TMDB TV series genres => movie genres they are split into (by English name).
+     */
+    public const TMDB_COMBINED = [
+        'Sci-Fi & Fantasy' => ['Science Fiction', 'Fantasy'],
+        'Action & Adventure' => ['Action', 'Adventure'],
+        'War & Politics' => ['War', 'Politics'],
+    ];
+
+    /**
      * Get the genres from the TMDB movie details.
      * All TMDB genres are seeded in advance, so an unknown genre is only created with its English name.
      *
@@ -26,7 +35,8 @@ class GenreService
     {
         $tmdbGenres = collect($tmdbGenres)
             ->filter(fn($g) => !empty($g['name']))
-            ->mapWithKeys(fn($g) => [Str::slug($g['name']) => $g['name']]);
+            ->flatMap(fn($g) => self::TMDB_COMBINED[$g['name']] ?? [$g['name']])
+            ->mapWithKeys(fn($name) => [Str::slug($name) => $name]);
 
         if ($tmdbGenres->isEmpty()) return collect();
 

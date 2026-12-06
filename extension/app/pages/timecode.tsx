@@ -27,6 +27,10 @@ export default function TimecodePage() {
     const query = searchParams.get("q");
     const year = searchParams.get("y");
     const movieId = searchParams.get("movie_id");
+    // Open the editor of a TV series with the choice of the episode:
+    // "1" - all episodes (the user's own are marked), "author" - only the episodes of the timecode author
+    const selectEpisodeParam = searchParams.get("select_episode");
+    const selectEpisode = selectEpisodeParam === "author" ? "author" : selectEpisodeParam === "1" ? "all" : null;
 
     useEffect(() => {
         // Removes parameters from URL
@@ -93,6 +97,7 @@ export default function TimecodePage() {
                 }
                 {step == 2 && <TimecodeEditorPage
                     id={Number(timecodeId) || null}
+                    selectEpisode={selectEpisode}
                     movieSearch={movie}
                     onMessage={setFinalMessage}
                     onLoading={setLoading} />

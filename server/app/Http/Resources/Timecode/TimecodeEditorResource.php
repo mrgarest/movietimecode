@@ -17,6 +17,9 @@ class TimecodeEditorResource extends SuccessResource
         return [
             'id' => $this->resource->id,
             'movie_id' => $this->resource->movieId,
+            'type' => $this->resource->type->value,
+            'season' => $this->resource->season,
+            'episode' => $this->resource->episode,
             'duration' => $this->resource->duration,
             'release_year' => $this->resource->releaseYear,
             'title' => $this->resource->title,

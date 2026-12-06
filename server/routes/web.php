@@ -3,6 +3,7 @@
 use App\Http\Controllers\MovieController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -17,10 +18,14 @@ Route::controller(AuthController::class)->group(function () {
 Route::get('/', [HomeController::class, 'index'])->name('login');
 Route::get('/faq', fn() => Inertia::render('faq'));
 Route::get('/privacy', fn() => Inertia::render('privacy'));
-Route::prefix('movies')->controller(MovieController::class)->group(function () {
-    Route::get('/timecodes', 'withTimecodes');
-    Route::get('/{slug}', 'detail')->where('slug', '[a-z0-9-]+');
-});
+Route::get('/timecodes', [MovieController::class, 'withTimecodes']);
+// The old address of the list, the filters are kept
+Route::get('/movies/timecodes', fn(Request $request) => redirect(
+    '/timecodes' . ($request->getQueryString() ? '?' . $request->getQueryString() : ''),
+    301
+));
+Route::get('/movies/{slug}', [MovieController::class, 'detail'])->where('slug', '[a-z0-9-]+');
+Route::get('/tv/{slug}', [MovieController::class, 'detail'])->where('slug', '[a-z0-9-]+');
 
 // Dashboard routes (protected)
 Route::prefix('dashboard')->middleware(['auth'])->group(function () {
