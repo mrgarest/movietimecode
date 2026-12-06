@@ -30,7 +30,7 @@ export default function MovieCardItem({ className = undefined, isLoading = false
                         />
                         <div className="absolute top-2 right-2 flex items-end gap-1">
                             {movie.rating_imdb && <Badge>{movie.rating_imdb}</Badge>}
-                            {movie.release_year && <Badge>{formatYears(t, movie.type, movie.release_year, movie.end_year)}</Badge>}
+                            {movie.release_year && <Badge>{formatYears(t, movie.type, movie.release_year, movie.end_year, true)}</Badge>}
                         </div>
                         {movie.trailer && <PlayButton
                             size="sm"
