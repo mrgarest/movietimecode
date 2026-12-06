@@ -20,6 +20,7 @@ use App\Enums\SanctionType;
 use App\Enums\RefreshMovieDataType;
 use App\Enums\StorageId;
 use App\Exceptions\ApiException;
+use App\Helpers\CompanyHelper;
 use App\Helpers\MovieHelper;
 use App\Jobs\AddImagesToMovie;
 use App\Jobs\AddVideosToMovie;
@@ -381,7 +382,7 @@ class MovieService
         if (!$movieDetails || !$movieTranslations) return null;
         if ($isTv) $movieTranslations = $this->tvTranslationsAsMovie($movieTranslations);
 
-        $infoImdb = !empty($movieDetails['imdb_id']) ? $imdbParserService->info($movieDetails['imdb_id']) : null;
+        $infoImdb = !empty($movieDetails['imdb_id']) ? $imdbParserService->info($movieDetails['imdb_id'], $type) : null;
 
         $aznude = !empty($movieDetails['release_date']) && !empty($movieDetails['title']) ? $aznudeService->search(
             $movieDetails['title'],
@@ -457,35 +458,33 @@ class MovieService
             MovieTranslation::insert(array_merge([$originalTranslation], $insertData));
             $insertData = [];
 
-            // Production processing with TMDB
-            foreach ($movieDetails['production_companies'] ?? [] as $comp) {
+            // Production processing with TMDB: the names are normalized as for distributors
+            $productions = collect($movieDetails['production_companies'] ?? [])
+                ->filter(fn(array $comp) => !empty($comp['name']))
+                ->map(fn(array $comp) => ['name' => CompanyHelper::normalizeName($comp['name']), 'country' => $comp['origin_country'] ?? null])
+                ->unique(fn(array $comp) => mb_strtolower($comp['name']));
+
+            foreach ($productions as $comp) {
                 $insertData[] = $companyService->movieCompanyInsert(
                     movie: $movie,
-                    company: $companyService->getOrCreateCompany($comp['name'], $comp['origin_country'] ?? null),
+                    company: $companyService->getOrCreateCompany($comp['name'], $comp['country']),
                     role: MovieCompanyRole::PRODUCTION
                 );
             }
 
-            // Processing distributors from IMDB
-            foreach ($infoImdb->distributors ?? [] as $distributor) {
-                $insertData[] = $companyService->movieCompanyInsert(
-                    movie: $movie,
-                    company: $companyService->getOrCreateCompany($distributor),
-                    role: MovieCompanyRole::DISTRIBUTOR
-                );
+            // Distributors: from IMDB, for TV series also the TMDB networks (TV channels, streaming services).
+            $distributors = collect($infoImdb->distributors ?? [])->map(fn(string $name) => ['name' => $name, 'country' => null]);
+            foreach ($movieDetails['networks'] ?? [] as $network) {
+                if (empty($network['name'])) continue;
+                $distributors->push(['name' => CompanyHelper::normalizeName($network['name']), 'country' => $network['origin_country'] ?? null]);
             }
 
-            // For TV series without distributors on IMDB, the TMDB networks are the distributors
-            if (empty($infoImdb->distributors)) {
-                foreach ($movieDetails['networks'] ?? [] as $network) {
-                    if (empty($network['name'])) continue;
-
-                    $insertData[] = $companyService->movieCompanyInsert(
-                        movie: $movie,
-                        company: $companyService->getOrCreateCompany($network['name'], $network['origin_country'] ?? null),
-                        role: MovieCompanyRole::DISTRIBUTOR
-                    );
-                }
+            foreach ($distributors->unique(fn(array $d) => mb_strtolower($d['name'])) as $distributor) {
+                $insertData[] = $companyService->movieCompanyInsert(
+                    movie: $movie,
+                    company: $companyService->getOrCreateCompany($distributor['name'], $distributor['country']),
+                    role: MovieCompanyRole::DISTRIBUTOR
+                );
             }
             if (!empty($insertData)) MovieCompany::insert($insertData);
             $insertData = [];

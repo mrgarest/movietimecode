@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Helpers\CompanyHelper;
 use App\Cache\CompanyCacheKey;
 use App\DTO\Movie\MovieCompanData;
 use App\Enums\MovieCompanyRole;
@@ -22,12 +23,12 @@ class CompanyService
      */
     public function getOrCreateCompany(string $name, ?string $countryCode = null): Company
     {
-        $name = trim($name);
+        $name = CompanyHelper::normalizeName($name);
         return Company::fromCache(Cache::remember(CompanyCacheKey::name($name), Carbon::now()->addMinutes(10), function () use ($name, $countryCode) {
-            return Company::firstOrCreate(
-                ['name' => $name],
-                ['country' => $countryCode ? strtolower($countryCode) : null]
-            )->toCache();
+            $company = Company::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first()
+                ?? Company::create(['name' => $name, 'country' => $countryCode ? strtolower($countryCode) : null]);
+
+            return $company->toCache();
         }));
     }
 

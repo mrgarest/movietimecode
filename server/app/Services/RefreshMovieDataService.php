@@ -66,7 +66,7 @@ class RefreshMovieDataService
 
         if (!$movie || !$movie->imdb_id) return;
 
-        $infoImdb = $this->imdbParserService->info($movie->imdb_id);
+        $infoImdb = $this->imdbParserService->info($movie->imdb_id, $movie->type);
 
         // Rating update
         if ($infoImdb->rating) $movie->update(['rating_imdb' => $infoImdb->rating]);

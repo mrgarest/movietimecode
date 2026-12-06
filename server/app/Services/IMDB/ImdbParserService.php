@@ -4,6 +4,8 @@ namespace App\Services\IMDB;
 
 use App\Clients\ImdbClient;
 use App\DTO\IMDB\ImdbInfoData;
+use App\Enums\MovieType;
+use App\Helpers\CompanyHelper;
 use Illuminate\Support\Str;
 
 class ImdbParserService
@@ -16,17 +18,18 @@ class ImdbParserService
      * Get information about the movie from IMDB.
      *
      * @param string $id
+     * @param MovieType $type distributors of a TV series are TV channels and streaming services, not cinemas
      * 
      * @return ImdbInfoData|null
      */
-    public function info(string $id): ImdbInfoData
+    public function info(string $id, MovieType $type = MovieType::MOVIE): ImdbInfoData
     {
         $data = $this->client->info($id);
         if (!$data) return new ImdbInfoData();
 
         return new ImdbInfoData(
             rating: $this->getRating($data),
-            distributors: $this->getDistributors($data)
+            distributors: $this->getDistributors($data, $type)
         );
     }
 
@@ -59,10 +62,11 @@ class ImdbParserService
      * Get distributors.
      *
      * @param string $data Response data from the client
+     * @param MovieType $type
      * 
      * @return array|null
      */
-    private function getDistributors(string $data): ?array
+    private function getDistributors(string $data, MovieType $type = MovieType::MOVIE): ?array
     {
         // Pull out the distribution category
         $categories = data_get($this->getNextData($data), 'props.pageProps.mainColumnData.companyCreditCategories') ?? [];
@@ -71,19 +75,6 @@ class ImdbParserService
         if (empty($credits)) {
             return null;
         }
-
-        // Replacement dictionary (Search key => Reference name)
-        $mapping = [
-            'twentieth century fox' => '20th Century Fox',
-            '20th century fox' => '20th Century Fox',
-            'universal pictures' => 'Universal Pictures',
-            'universal studios' => 'Universal Pictures',
-            'warner' => 'Warner Bros.',
-            'paramount' => 'Paramount',
-            'disney' => 'Disney',
-            'sony pictures' => 'Sony Pictures',
-            'columbia tristar' => 'Columbia TriStar Films',
-        ];
 
         $allowedRegions = [
             'World-wide',
@@ -108,35 +99,24 @@ class ImdbParserService
             'United Arab Emirates'
         ];
 
+        // Kind of distribution: movies - cinemas; TV series - TV channels and streaming (VOD), not discs
+        $allowedAttributes = $type === MovieType::TV ? ['TV', 'VOD'] : ['theatrical'];
+
         return collect($credits)
-            ->map(function ($credit) use ($allowedRegions, $mapping) {
+            ->map(function ($credit) use ($allowedRegions, $allowedAttributes) {
                 $node = $credit['node'] ?? [];
                 $countries = collect($node['countries'] ?? [])->pluck('text')->all();
-                $attributes = collect($node['attributes'] ?? [])->pluck('text')->implode(', ');
+                $attributes = collect($node['attributes'] ?? [])->pluck('text')->all();
 
                 // Filter by rental type and region
-                if (!Str::contains($attributes, 'theatrical') || !array_intersect($countries, $allowedRegions)) {
+                $isAllowedKind = collect($attributes)->contains(fn($attribute) => Str::contains($attribute, $allowedAttributes));
+                if (!$isAllowedKind || !array_intersect($countries, $allowedRegions)) {
                     return null;
                 }
 
-                // Clean up the name: decode entities
-                $cleanName = data_get($node, 'displayableProperty.value.plainText') ?? '';
-                $cleanName = html_entity_decode($cleanName, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $name = CompanyHelper::normalizeName(data_get($node, 'displayableProperty.value.plainText') ?? '');
 
-                // Remove non-breaking spaces (\xA0) and regular extra spaces
-                $cleanName = preg_replace('/\s+/u', ' ', $cleanName);
-                $cleanName = trim($cleanName);
-
-                $lowerName = mb_strtolower($cleanName);
-
-                // Searching for a match in the dictionary
-                foreach ($mapping as $search => $replacement) {
-                    if (str_contains($lowerName, $search)) {
-                        return $replacement;
-                    }
-                }
-
-                return $cleanName;
+                return $name !== '' ? $name : null;
             })
             ->filter()
             ->unique()

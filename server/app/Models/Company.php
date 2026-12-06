@@ -20,6 +20,14 @@ class Company extends Model
         'updated_at' => 'datetime',
     ];
 
+    /**
+     * Links of the company to movies (as production or distributor).
+     */
+    public function movieCompanies()
+    {
+        return $this->hasMany(MovieCompany::class, 'company_id');
+    }
+
     public static function fromCache(array $attributes): self
     {
         $instance = new static;
