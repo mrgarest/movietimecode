@@ -37,7 +37,7 @@ return [
     */
     'hazard_companies' => [
         3 => ['marvel'],
-        2 => ['warner', 'disney', 'lucasfilm', 'netflix', 'apple', 'hbo', 'amazon', 'crunchyroll'],
+        2 => ['warner', 'disney', 'lucasfilm', 'netflix', 'apple', 'hbo', 'amazon', 'prime video', 'crunchyroll'],
     ],
 
     /*
