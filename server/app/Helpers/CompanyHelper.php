@@ -22,6 +22,8 @@ class CompanyHelper
         'american broadcasting company' => 'ABC',
         'studio distribution services' => 'SDS',
         'apple tv' => 'Apple TV',
+        'fox network' => 'FOX',
+        'canal fox' => 'FOX',
     ];
 
     /**
