@@ -36,7 +36,7 @@ return [
     |   2 - high (red)
     */
     'hazard_companies' => [
-        3 => ['marvel'],
+        3 => ['marvel', 'stb', 'starlight media'],
         2 => ['warner', 'disney', 'lucasfilm', 'netflix', 'apple', 'hbo', 'amazon', 'prime video', 'crunchyroll'],
     ],
 
