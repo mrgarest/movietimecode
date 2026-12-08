@@ -40,6 +40,9 @@ chrome.commands.onCommand.addListener(async (command) => {
  * Handles messages received via `chrome.runtime.onMessage`.
  */
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Only the extension's own pages and content scripts
+  if (sender.id !== chrome.runtime.id) return false;
+
   switch (message.type) {
     case "fetchData":
       return fetchData(message, sendResponse);
@@ -62,12 +65,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 /**
+ * Checks that the URL leads to the server from the config (the same origin).
+ * @param url
+ */
+const isServerUrl = (url: unknown): boolean => {
+  if (typeof url !== "string") return false;
+  try {
+    return new URL(url).origin === new URL(config.baseUrl).origin;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Opens a new tab with the extension and navigates to the specified section (hash).
  * @param message
  */
 const goToTab = (message: any) => {
   let url: string;
   if (message.url) {
+    if (!isServerUrl(message.url)) return;
     url = message.url;
   } else if (message.to) {
     url = chrome.runtime.getURL("index.html") + "#" + message.to;
@@ -88,6 +105,11 @@ const fetchData = (
 ): boolean => {
   if (!message.url) {
     sendResponse({ error: "URL is required" });
+    return false;
+  }
+  // The user's token goes only to our server
+  if (!isServerUrl(message.url)) {
+    sendResponse({ error: "URL is not allowed" });
     return false;
   }
   (async () => {

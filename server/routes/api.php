@@ -63,7 +63,9 @@ $commonRoutes = function () {
         ->middleware(['auth:api', 'not_deactivated', CheckToken::using('extension')])
         ->controller(TwitchController::class)
         ->group(function () {
+            // TODO(remove-twitch-query-tokens): GET with the token in the query is for extension versions up to 5.2.0.
             Route::get('/stream/status', 'streamStatus');
+            Route::post('/stream/status', 'streamStatus');
             Route::post('/token', 'token');
             Route::post('/content-classification', 'contentClassification');
         });

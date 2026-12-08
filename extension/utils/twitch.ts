@@ -35,9 +35,13 @@ export const refreshTwitchToken = async (
   if (!user?.twitch?.refreshToken) return null;
   try {
     const data = await fetchBackground<TwitchTokenResponse>(
-      `${config.baseUrl}/api/v3/twitch/token?grant_type=refresh_token&refresh_token=${user.twitch.refreshToken}`,
+      `${config.baseUrl}/api/v3/twitch/token`,
       {
         method: "POST",
+        body: JSON.stringify({
+          grant_type: "refresh_token",
+          refresh_token: user.twitch.refreshToken,
+        }),
       },
     );
 
@@ -75,7 +79,11 @@ export const isStreamLive = async (user: User): Promise<boolean> => {
   if (!user?.twitch?.accessToken) return false;
   try {
     const data = await fetchBackground<StreamStatusResponse>(
-      `${config.baseUrl}/api/v3/twitch/stream/status?access_token=${user.twitch.accessToken}`,
+      `${config.baseUrl}/api/v3/twitch/stream/status`,
+      {
+        method: "POST",
+        body: JSON.stringify({ access_token: user.twitch.accessToken }),
+      },
     );
 
     return data.success && data.is_live;
