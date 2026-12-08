@@ -2,7 +2,7 @@ import { ImdbContentRating, MovieCheckResponse, MovieCheckCompany, MovieSearchIt
 import { MovieType } from "@/enums/movie";
 import { useEffect, useState } from "react";
 import config from "config";
-import { fetchBackground, resolveMovieId } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
 import { formatYears, movieUrl } from "@/utils/movie";
 import { ImdbContentRatingId } from "@/enums/imdb";
 import i18n from "@/lib/i18n";
@@ -33,10 +33,8 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
         onLoading(true);
         setIsLoading(true);
         try {
-            const movieId = await resolveMovieId(movie);
-            const response = movieId
-                ? await fetchBackground<MovieCheckResponse>(`${config.baseUrl}/api/v3/movies/${movieId}/check`)
-                : null;
+            const movieId = await movieApi.resolveId(movie);
+            const response = movieId ? await movieApi.check(movieId) : null;
             if (response?.success) {
                 setMovieCheck(response);
                 event(EventType.CHECK_MOVIE, response.id);

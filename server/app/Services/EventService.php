@@ -23,7 +23,7 @@ class EventService
      * @param EventPlatform $platform
      * @param int|string $value
      */
-    public function store(string $deviceToken, EventType $type, EventPlatform $platform, int|string $value): void
+    public function store(string $deviceToken, EventType $type, EventPlatform $platform, int|string|null $value): void
     {
         // Check cache to prevent duplicate events
         $cacheKey = EventCacheKey::store($deviceToken, $type, $value);
@@ -45,7 +45,7 @@ class EventService
 
         // Additional actions based on event type
         match ($type) {
-            EventType::TIMECODE_USED => MovieTimecode::find((int)$value)->increment('used_count'),
+            EventType::TIMECODE_USED => MovieTimecode::find((int)$value)?->increment('used_count'),
             default => null,
         };
     }

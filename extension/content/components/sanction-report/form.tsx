@@ -6,10 +6,9 @@ import { DateTime } from "luxon";
 import { X } from "lucide-react";
 import config from "config";
 import { MovieSearchItem } from "@/types/movie";
-import { ServerResponse } from "@/types/response";
 import { SanctionReason, SanctionType } from "@/enums/sanction";
 import { ErrorCode } from "@/enums/error-code";
-import { fetchBackground, resolveMovieId } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
 import { getDeviceToken } from "@/utils/user";
 import i18n from "@/lib/i18n";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
@@ -65,24 +64,21 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
         setSubmitting(true);
         onLoading(true);
         try {
-            const movieId = await resolveMovieId(movie);
+            const movieId = await movieApi.resolveId(movie);
             if (!movieId) {
                 onError(i18n.t("filmNotFound"));
                 return;
             }
 
             const comment = values.comment?.trim();
-            const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v3/movies/sanctions`, {
-                method: "POST",
-                body: JSON.stringify({
-                    movie_id: movieId,
-                    device_token: await getDeviceToken(),
-                    username: values.username.trim(),
-                    occurred_at: values.occurred_at,
-                    type: Number(values.type),
-                    reason: Number(values.reason),
-                    ...(comment ? { comment } : {}),
-                }),
+            const response = await movieApi.reportSanction({
+                movie_id: movieId,
+                device_token: await getDeviceToken(),
+                username: values.username.trim(),
+                occurred_at: values.occurred_at,
+                type: Number(values.type),
+                reason: Number(values.reason),
+                ...(comment ? { comment } : {}),
             });
 
             if (response?.success) {

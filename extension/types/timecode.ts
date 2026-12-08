@@ -33,6 +33,17 @@ export interface TimecodeEpisodesResponse extends ServerResponse {
   episodes: TimecodeEpisode[] | null;
 }
 
+/** Episodes of a TV series that already have the user's (or the author's) timecodes. */
+export interface EpisodeTimecode {
+  id: number;
+  season: number | null;
+  episode: number | null;
+}
+
+export interface EpisodeTimecodesResponse extends ServerResponse {
+  timecodes: EpisodeTimecode[] | null;
+}
+
 export interface TimecodeResponse extends ServerResponse {
   id: number;
   movie_id: number;

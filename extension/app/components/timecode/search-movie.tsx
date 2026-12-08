@@ -1,4 +1,4 @@
-import { fetchSearchMovie } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
 import config from "config";
 import { useEffect, useState } from "react";
 import { MovieSearchResponse, MovieSearchItem } from "@/types/movie";
@@ -36,7 +36,7 @@ export default function SearchMoviePage({ query, year = null, movieId = null, on
         if (!isEnabledSearch || isLoading) return;
         setIsLoading(true);
         try {
-            const response: MovieSearchResponse = await fetchSearchMovie(query, page, year);
+            const response: MovieSearchResponse = await movieApi.search(query, page, year);
 
             if (response.success) {
                 if (response.items !== null && response.items.length > 0) {

@@ -1,6 +1,5 @@
 import config from "config";
-import { ServerResponse } from "@/types/response";
-import { fetchBackground } from "./fetch";
+import { eventApi } from "@/api/event";
 import { getDeviceToken } from "./user";
 import { EventType } from "@/enums/event";
 
@@ -17,14 +16,11 @@ export const event = async (
   if (config.debug) return;
   try {
     const deviceToken = await getDeviceToken();
-    await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v3/events`, {
-      method: "POST",
-      body: JSON.stringify({
-        device_token: deviceToken,
-        type,
-        platform: "extension",
-        ...(value !== null ? { value: value.toString() } : {}),
-      }),
+    await eventApi.send({
+      device_token: deviceToken,
+      type,
+      platform: "extension",
+      ...(value !== null ? { value: value.toString() } : {}),
     });
   } catch (err) {}
 };

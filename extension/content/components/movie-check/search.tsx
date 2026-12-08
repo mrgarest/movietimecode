@@ -3,7 +3,7 @@ import { formatYears } from "@/utils/movie";
 import { MovieTypeIcon } from "../movie-type-icon";
 import { useEffect, useState } from "react";
 import config from "config";
-import { fetchSearchMovie } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
 import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ export default function SearchMovie({ title, year = null, heading, autoSelect = 
         if (isLoading) return;
         setIsLoading(true);
         try {
-            const response = await fetchSearchMovie(query, 1, year);
+            const response = await movieApi.search(query, 1, year);
 
             if (response.success) {
                 if (response.items !== null && response.items.length > 0) {

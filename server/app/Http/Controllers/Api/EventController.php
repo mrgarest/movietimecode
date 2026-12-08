@@ -24,14 +24,15 @@ class EventController extends Controller
             'device_token' => 'required|string',
             'type' => ['required', new Enum(EventType::class)],
             'platform' => ['nullable', new Enum(EventPlatform::class)],
-            'value' => 'required|string|numeric',
+            // INSTALLED and other events without a subject have no value; TIMECODE_USED needs the timecode ID
+            'value' => ['nullable', 'string', 'numeric', 'required_if:type,' . EventType::TIMECODE_USED->value],
         ]);
 
         $this->eventService->store(
             deviceToken: $validated['device_token'],
             type: EventType::from($validated['type']),
             platform: isset($validated['platform']) ? EventPlatform::from($validated['platform']) : EventPlatform::EXTENSION,
-            value: $validated['value'],
+            value: $validated['value'] ?? null,
         );
 
         return new SuccessResource(null);

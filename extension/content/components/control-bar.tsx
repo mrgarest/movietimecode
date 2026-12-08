@@ -4,7 +4,7 @@ import { ESearchButtonAction, StatusIndicator } from "@/enums/control-bar";
 import { renderMovieDialog, TimecodeSelect } from "./movie-dialog";
 import { renderQuestionDialog } from "./question-dialog";
 import { runAfterRateDialog } from "./rate-dialog";
-import { fetchBackground } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
 import config from "@/config.json";
 import { User } from "@/types/user";
 import { goToTab, login } from "@/utils/navigation";
@@ -12,7 +12,6 @@ import { getUser } from "@/utils/user";
 import { renderMovieCheckDialog } from "./movie-check/dialog";
 import { renderSanctionReportDialog } from "./sanction-report/dialog";
 import i18n from "@/lib/i18n";
-import { MovieSearchTimecodesResponse } from '@/types/movie';
 import { ErrorCode } from '@/enums/error-code';
 import { TimecodeSegment } from '@/types/timecode';
 import { updateTwitchContentClassification } from '@/utils/twitch';
@@ -85,16 +84,8 @@ export const ControlBar = ({ player, movie, onTurnOffCensorship, onCensorship }:
         setSearchButtonDisabled(true);
         setStatusIndicator(StatusIndicator.loader);
 
-        const params = new URLSearchParams();
-        params.set("q", encodeURIComponent(title.trim()));
-        if (movie.year != null) {
-            params.set("year", String(movie.year));
-        }
-
         try {
-            const data = await fetchBackground<MovieSearchTimecodesResponse>(
-                `${config.baseUrl}/api/v3/movies/timecodes/search?${params.toString()}`
-            );
+            const data = await movieApi.searchWithTimecodes(title, movie.year ?? null);
             if (data.success) {
                 renderMovieDialog({
                     data: data,

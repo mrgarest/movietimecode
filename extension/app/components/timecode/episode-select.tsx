@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import config from "config";
-import { fetchBackground } from "@/utils/fetch";
-import { TvSeasonsResponse } from "@/types/timecode";
+import { movieApi } from "@/api/movie";
 import { Input } from "@/app/components/ui/input";
 import { Spinner } from "@/app/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
@@ -24,7 +22,8 @@ export const tvSeasonsQuery = (movieId: number | null) => ({
     queryKey: ["tv-seasons", movieId],
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-        const response = await fetchBackground<TvSeasonsResponse>(`${config.baseUrl}/api/v3/movies/${movieId}/seasons`);
+        if (movieId == null) return [];
+        const response = await movieApi.seasons(movieId);
         if (!response.success) throw new Error(String(response.error?.code ?? "unknownError"));
         return response.seasons ?? [];
     },

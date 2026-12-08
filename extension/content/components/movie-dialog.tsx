@@ -1,4 +1,4 @@
-import { TimecodeAuthor, TimecodeAuthorsResponse, TimecodeResponse, TimecodeSegment } from "@/types/timecode";
+import { TimecodeAuthor, TimecodeResponse, TimecodeSegment } from "@/types/timecode";
 import { MovieType } from "@/enums/movie";
 import { Button } from "./ui/button";
 import { useEffect, useMemo, useState } from "react";
@@ -8,7 +8,8 @@ import { secondsToTime } from "@/utils/format";
 import { formatYears } from "@/utils/movie";
 import i18n from "@/lib/i18n";
 import config from "@/config.json";
-import { fetchBackground } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
+import { timecodeApi } from "@/api/timecode";
 import { MovieSearchTimecodesResponse } from "@/types/movie";
 import { LoadingSpinner } from "./ui/loading";
 import { event } from "@/utils/event";
@@ -74,9 +75,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
     const loadAuthors = async () => {
         setLoading(true);
         try {
-            const response = await fetchBackground<TimecodeAuthorsResponse>(
-                `${config.baseUrl}/api/v3/movies/${data.id}/timecodes/authors`
-            );
+            const response = await movieApi.timecodeAuthors(data.id);
             if (response.success) {
                 if (isTv) {
                     const list = (response.authors || []).filter(t => t.timecode.season != null && t.timecode.episode != null);
@@ -193,9 +192,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
                     setStep("timecode");
                     return;
                 }
-                const data = await fetchBackground<TimecodeResponse>(
-                    `${config.baseUrl}/api/v3/timecodes/${author.timecode.id}`
-                );
+                const data = await timecodeApi.get(author.timecode.id);
                 if (data.success) {
                     setTimecode(data);
                     setStep("timecode");

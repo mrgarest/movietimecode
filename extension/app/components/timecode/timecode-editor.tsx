@@ -1,4 +1,5 @@
-import { fetchBackground, resolveMovieId } from "@/utils/fetch";
+import { movieApi } from "@/api/movie";
+import { timecodeApi } from "@/api/timecode";
 import config from "config";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,7 +32,6 @@ import {
     AccordionTrigger,
 } from "@/app/components/ui/accordion"
 import { ErrorCode } from "@/enums/error-code";
-import { TimecodeEditor } from "@/types/timecode";
 import { TwitchContentClassification } from "@/enums/twitch";
 import EpisodeStep from "@/app/components/timecode/episode-step";
 
@@ -205,9 +205,7 @@ export default function TimecodeEditorPage({ id = null, selectEpisode = null, mo
         if (timecodeId) {
             onLoading(true);
             try {
-                const response = await fetchBackground<ServerResponse>(`${config.baseUrl}/api/v3/timecodes/${timecodeId}`, {
-                    method: "DELETE"
-                });
+                const response = await timecodeApi.remove(timecodeId);
 
                 if (response.success) {
                     success = true;
@@ -335,19 +333,14 @@ export default function TimecodeEditorPage({ id = null, selectEpisode = null, mo
         let success: boolean = false;
 
         try {
-            let url: string;
+            let response: ServerResponse;
             if (timecodeId) {
-                url = `${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor`;
+                response = await timecodeApi.update(timecodeId, modifiedValues);
             } else {
-                const movieId = isTv && tvMovieId ? tvMovieId : (newMovie ? await resolveMovieId(newMovie) : null);
+                const movieId = isTv && tvMovieId ? tvMovieId : (newMovie ? await movieApi.resolveId(newMovie) : null);
                 if (!movieId) throw new Error("Movie not found");
-                url = `${config.baseUrl}/api/v3/movies/${movieId}/timecodes/editor/new`;
+                response = await timecodeApi.create(movieId, modifiedValues);
             }
-
-            const response = await fetchBackground<ServerResponse>(url, {
-                method: "POST",
-                body: JSON.stringify(modifiedValues)
-            });
 
             if (response.success) {
                 success = true;
@@ -434,7 +427,7 @@ export default function TimecodeEditorPage({ id = null, selectEpisode = null, mo
             // A TV series from the TMDB search is imported right away to load its seasons
             if (movie?.type === MovieType.TV) {
                 try {
-                    const movieId = await resolveMovieId(movie);
+                    const movieId = await movieApi.resolveId(movie);
                     if (movieId) {
                         setTvMovieId(movieId);
                         await loadEpisodeStepData(movieId);
@@ -453,9 +446,7 @@ export default function TimecodeEditorPage({ id = null, selectEpisode = null, mo
 
         if (selectEpisode === "author") {
             try {
-                const response = await fetchBackground<ServerResponse & { timecodes: { id: number; season: number | null; episode: number | null }[] | null }>(
-                    `${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor/episodes`
-                );
+                const response = await timecodeApi.editorEpisodes(timecodeId);
                 if (response.success && response.timecodes) {
                     setAuthorEpisodes(response.timecodes);
                     setUserTimecodes(response.timecodes);
@@ -475,11 +466,8 @@ export default function TimecodeEditorPage({ id = null, selectEpisode = null, mo
     const loadEpisodeStepData = async (movieId: number) => {
         await Promise.all([
             queryClient.prefetchQuery(tvSeasonsQuery(movieId)),
-            fetchBackground<ServerResponse & { timecodes: { id: number; season: number | null; episode: number | null }[] | null }>(
-                `${config.baseUrl}/api/v3/movies/${movieId}/timecodes/my`
-            )
-                .then(response => response.success && setUserTimecodes(response.timecodes ?? []))
-                .catch(e => config.debug && console.error(e)),
+            movieApi.myEpisodeTimecodes(movieId)
+                .then(response => response.success && setUserTimecodes(response.timecodes ?? [])),
         ]);
     };
 
@@ -491,7 +479,7 @@ export default function TimecodeEditorPage({ id = null, selectEpisode = null, mo
         let loaded: { type: MovieType; movieId: number } | null = null;
         if (withLoading) onLoading(true);
         try {
-            const response = await fetchBackground<TimecodeEditor>(`${config.baseUrl}/api/v3/timecodes/${timecodeId}/editor`);
+            const response = await timecodeApi.editor(timecodeId);
 
             if (response.success) {
                 loaded = { type: response.type, movieId: response.movie_id };

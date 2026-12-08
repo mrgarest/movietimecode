@@ -1,6 +1,5 @@
-import { fetchBackground } from "@/utils/fetch";
 import config from "config";
-import { ServerResponse } from "@/types/response";
+import { authApi } from "@/api/auth";
 import { PostMessageSource } from "@/enums/post-command";
 import { settings } from "@/utils/settings";
 
@@ -18,21 +17,6 @@ const postError = () => {
   );
 };
 
-// Interface for authentication extension response
-interface AuthExtension extends ServerResponse {
-  id: number;
-  role_id: number;
-  username: string;
-  picture?: string | null;
-  access_token: string;
-  expires_at?: number | null;
-  twitch?: {
-    access_token?: string | null;
-    refresh_token?: string | null;
-    expires_at?: number | null;
-  } | null;
-}
-
 /**
  * Handles authentication message from window.
  * @param event - message event
@@ -47,12 +31,7 @@ const onMessage = async (event: any) => {
   window.removeEventListener("message", onMessage);
 
   try {
-    const data = await fetchBackground<AuthExtension>(
-      `${config.baseUrl}/api/v3/auth/extension?id=${auth.id}&token=${auth.token}`,
-      {
-        method: "POST",
-      },
-    );
+    const data = await authApi.extension(Number(auth.id), String(auth.token));
     if (data.success) {
       await settings.set({
         user: {

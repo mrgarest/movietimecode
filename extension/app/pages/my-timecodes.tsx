@@ -5,12 +5,10 @@ import { useInView } from "react-intersection-observer";
 import { Navigate } from "react-router-dom";
 import { DateTime } from "luxon";
 import { ExternalLink, Pencil } from "lucide-react";
-import config from "config";
 import { Button } from "@/app/components/ui/button";
 import { Spinner } from "@/app/components/ui/spinner";
 import { ErrorCode } from "@/enums/error-code";
-import { UserTimecodesResponse } from "@/types/timecode";
-import { fetchBackground } from "@/utils/fetch";
+import { timecodeApi } from "@/api/timecode";
 import { goToTab } from "@/utils/navigation";
 import { settings } from "@/utils/settings";
 import { getUser, logout } from "@/utils/user";
@@ -44,13 +42,11 @@ export default function MyTimecodesPage() {
         // The user id keeps one account's list from showing up after logging in with another
         queryKey: ["user.timecodes.infinite", userId],
         queryFn: async ({ pageParam }) => {
-            const url = new URL("/api/v3/user/timecodes", config.baseUrl);
-            url.searchParams.set("page", String(pageParam));
-            const response = await fetchBackground<UserTimecodesResponse>(url.toString());
+            const response = await timecodeApi.mine(pageParam);
 
-            if (!response?.success) {
-                if (response?.error?.code === ErrorCode.ACCESS_TOKEN_INVALID) await logout();
-                throw new Error(response?.error?.message ?? "Failed to load timecodes");
+            if (!response.success) {
+                if (response.error?.code === ErrorCode.ACCESS_TOKEN_INVALID) await logout();
+                throw new Error(response.error?.message ?? "Failed to load timecodes");
             }
             return response.timecodes ?? [];
         },

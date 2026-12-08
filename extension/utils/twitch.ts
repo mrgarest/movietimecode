@@ -1,8 +1,6 @@
 import config from "config";
 import { User, UserTwitch } from "@/types/user";
-import { fetchBackground } from "./fetch";
-import { StreamStatusResponse, TwitchTokenResponse } from "@/types/twitch";
-import { ServerResponse } from "@/types/response";
+import { twitchApi } from "@/api/twitch";
 import { getUser } from "./user";
 import { settings } from "./settings";
 
@@ -34,16 +32,7 @@ export const refreshTwitchToken = async (
 ): Promise<UserTwitch | null> => {
   if (!user?.twitch?.refreshToken) return null;
   try {
-    const data = await fetchBackground<TwitchTokenResponse>(
-      `${config.baseUrl}/api/v3/twitch/token`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          grant_type: "refresh_token",
-          refresh_token: user.twitch.refreshToken,
-        }),
-      },
-    );
+    const data = await twitchApi.refreshToken(user.twitch.refreshToken);
 
     if (!data.success) {
       return null;
@@ -77,22 +66,8 @@ export const isStreamLive = async (user: User): Promise<boolean> => {
   if (!checkStreamLive) return true;
 
   if (!user?.twitch?.accessToken) return false;
-  try {
-    const data = await fetchBackground<StreamStatusResponse>(
-      `${config.baseUrl}/api/v3/twitch/stream/status`,
-      {
-        method: "POST",
-        body: JSON.stringify({ access_token: user.twitch.accessToken }),
-      },
-    );
-
-    return data.success && data.is_live;
-  } catch (err) {
-    if (config.debug) {
-      console.error(err);
-    }
-  }
-  return false;
+  const data = await twitchApi.streamStatus(user.twitch.accessToken);
+  return data.success && data.is_live;
 };
 
 export const updateTwitchContentClassification = async ({
@@ -123,30 +98,14 @@ export const updateTwitchContentClassification = async ({
     const token = await refreshTwitchToken(user);
     if (!token?.accessToken) return false;
     accessToken = token.accessToken;
+    // The stream check below takes the token from the user, so it must be the new one
+    user.twitch = token;
   }
 
   if (!(await isStreamLive(user))) {
     return false;
   }
 
-  try {
-    const data = await fetchBackground<ServerResponse>(
-      `${config.baseUrl}/api/v3/twitch/content-classification`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          access_token: accessToken,
-          enabled: enabled,
-          ids: ids,
-        }),
-      },
-    );
-
-    return data.success;
-  } catch (err) {
-    if (config.debug) {
-      console.error(err);
-    }
-  }
-  return false;
+  const data = await twitchApi.contentClassification(accessToken, enabled, ids);
+  return data.success;
 };
