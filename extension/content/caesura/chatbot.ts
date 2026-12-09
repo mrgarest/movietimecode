@@ -6,7 +6,7 @@ import { User } from "@/types/user";
 import { secondsToTime } from "@/utils/format";
 import { settings } from "@/utils/settings";
 import { isStreamLive, isTwitchTokenExpires, refreshTwitchToken } from "@/utils/twitch";
-import { PlayerController } from "@/utils/player-controller";
+import type { PlayerDriver } from "@/types/player";
 
 export interface ChatbotMovie {
     title?: string;
@@ -25,7 +25,7 @@ export type Chatbot = ReturnType<typeof createChatbot>;
 export const createChatbot = ({ user, movie, player, getTime }: {
     user: User | undefined;
     movie: ChatbotMovie;
-    player: PlayerController;
+    player: PlayerDriver;
     /** Current player time in seconds. */
     getTime: () => number;
 }) => {

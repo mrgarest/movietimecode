@@ -18,7 +18,6 @@ import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 
 interface RootProps {
-    player: HTMLIFrameElement;
     movie: MovieProps;
     onTurnOffCensorship: () => void
     onCensorship: (segments: TimecodeSegment[]) => void
@@ -29,7 +28,7 @@ interface MovieProps {
     year?: number | null;
 };
 
-export const ControlBar = ({ player, movie, onTurnOffCensorship, onCensorship }: RootProps) => {
+export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootProps) => {
     type TLucideIcon = React.ForwardRefExoticComponent<Omit<LucideProps, "ref"> & React.RefAttributes<SVGSVGElement>>;
     const [isSearchButtonDisabled, setSearchButtonDisabled] = useState<boolean>(false);
     const [contentClassifications, setContentClassifications] = useState<number[]>([]);
@@ -117,7 +116,7 @@ export const ControlBar = ({ player, movie, onTurnOffCensorship, onCensorship }:
     * @param data Selected data
     */
     async function handleSelectedSegment(data: TimecodeSelect | undefined) {
-        if (!data || !player) {
+        if (!data) {
             setButtonAction(ESearchButtonAction.searchTimecode);
             setStatusIndicator(StatusIndicator.inactive);
             return;

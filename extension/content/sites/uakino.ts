@@ -1,11 +1,13 @@
 import { SiteDriver, SiteMovie } from "@/types/sites";
+import type { PlayerDriver } from "@/types/player";
+import { createPlayerjsPlayer } from "../players/playerjs";
 import { waitForElement } from "@/utils/page";
 import { findYear, getText, YEAR_LINK } from "./helpers";
 
 /**
  * The iframe of the player.
  */
-const getPlayer = async (): Promise<HTMLIFrameElement | undefined> => {
+const findPlayer = async (): Promise<HTMLIFrameElement | undefined> => {
   // Movie pages have one player, TV series a playlist that loads it later
   if (!document.querySelector(".movie-right .players-section .playlists-ajax")) {
     return document.querySelector<HTMLIFrameElement>(
@@ -18,14 +20,25 @@ const getPlayer = async (): Promise<HTMLIFrameElement | undefined> => {
 };
 
 /**
- * The element under the player after which the control bar is mounted.
+ * Driver of the PlayerJS player in the iframe.
  */
-const getContainerForControlBar = (): HTMLElement | undefined =>
-  document.querySelector<HTMLElement>(
+const getPlayer = async (): Promise<PlayerDriver | undefined> => {
+  const iframe = await findPlayer();
+  return iframe && createPlayerjsPlayer(iframe);
+};
+
+/**
+ * Puts the control bar under the player.
+ */
+const mountControlBar = (root: HTMLElement): boolean => {
+  const container = document.querySelector<HTMLElement>(
     ".movie-right .players-section .playlists-ajax .playlists-player > .playlists-videos",
   ) ?? document.querySelector<HTMLElement>(
     ".movie-right .players-section .box.full-text.visible",
-  ) ?? undefined;
+  );
+  container?.after(root);
+  return !!container;
+};
 
 /**
  * Movie from the page.
@@ -36,4 +49,4 @@ const getMovie = (): SiteMovie => ({
   year: findYear(YEAR_LINK),
 });
 
-export const uakinoDriver: SiteDriver = { getPlayer, getContainerForControlBar, getMovie };
+export const uakinoDriver: SiteDriver = { getPlayer, mountControlBar, getMovie };

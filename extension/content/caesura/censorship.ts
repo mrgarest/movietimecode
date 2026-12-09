@@ -3,7 +3,7 @@ import { TimecodeSegment } from "@/types/timecode";
 import { settings } from "@/utils/settings";
 import { playAlertSound } from "@/utils/alert";
 import { log } from "@/utils/log";
-import { PlayerController } from "@/utils/player-controller";
+import type { PlayerDriver } from "@/types/player";
 import { ObsConnection, showObsConnectionError } from "./obs";
 
 /**
@@ -58,7 +58,7 @@ export type Censorship = ReturnType<typeof createCensorship>;
 /**
  * Censorship of the player by the timecode segments, and manual censorship by the hotkey.
  */
-export const createCensorship = ({ player, obs }: { player: PlayerController; obs: ObsConnection }) => {
+export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: ObsConnection }) => {
     let isEnabled = false;
     let segments: TimecodeSegment[] = [];
     let lastTime = 0;
