@@ -472,7 +472,6 @@ class MovieService
                 );
             }
 
-            // Distributors: from IMDB, for TV series also the TMDB networks (TV channels, streaming services).
             $distributors = collect($infoImdb->distributors ?? [])->map(fn(string $name) => ['name' => $name, 'country' => null]);
             foreach ($movieDetails['networks'] ?? [] as $network) {
                 if (empty($network['name'])) continue;

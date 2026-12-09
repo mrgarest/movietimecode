@@ -6,6 +6,7 @@ class CompanyHelper
 {
     /**
      * Replacement dictionary (search words => reference name), the first match wins.
+     * The words match anywhere in the name; with "^" only at its start.
      */
     private const MAPPING = [
         'twentieth century fox' => '20th Century Fox',
@@ -24,6 +25,7 @@ class CompanyHelper
         'apple tv' => 'Apple TV',
         'fox network' => 'FOX',
         'canal fox' => 'FOX',
+        '^sky' => 'Sky',
     ];
 
     /**
@@ -38,7 +40,9 @@ class CompanyHelper
 
         // Whole words only: "hbo" is not in "Mehboob Productions"
         foreach (self::MAPPING as $search => $replacement) {
-            if (preg_match('/(?<![\p{L}\d])' . preg_quote($search, '/') . '(?![\p{L}\d])/iu', $name)) return $replacement;
+            $start = str_starts_with($search, '^') ? '^' : '(?<![\p{L}\d])';
+            $words = preg_quote(ltrim($search, '^'), '/');
+            if (preg_match('/' . $start . $words . '(?![\p{L}\d])/iu', $name)) return $replacement;
         }
 
         return $name;

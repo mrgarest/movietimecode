@@ -68,6 +68,9 @@ class ImdbParserService
      */
     private function getDistributors(string $data, MovieType $type = MovieType::MOVIE): ?array
     {
+        // Turned off for TV series for now: their distributors are only the TMDB networks
+        if ($type === MovieType::TV) return null;
+
         // Pull out the distribution category
         $categories = data_get($this->getNextData($data), 'props.pageProps.mainColumnData.companyCreditCategories') ?? [];
         $credits = collect($categories)->firstWhere('category.id', 'distribution')['companyCredits']['edges'] ?? [];
