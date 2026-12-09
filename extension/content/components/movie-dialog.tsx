@@ -7,7 +7,6 @@ import { removeDialog, renderDialog } from "@/utils/dialog";
 import { secondsToTime } from "@/utils/format";
 import { formatYears } from "@/utils/movie";
 import i18n from "@/lib/i18n";
-import config from "@/config.json";
 import { movieApi } from "@/api/movie";
 import { timecodeApi } from "@/api/timecode";
 import { MovieSearchTimecodesResponse } from "@/types/movie";
@@ -92,7 +91,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
                 setSelectedIndex(0);
             }
         } catch (e) {
-            if (config.debug) {
+            if (import.meta.env.DEV) {
                 console.error(e);
             }
         } finally {
@@ -199,7 +198,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
                     return;
                 }
             } catch (e) {
-                if (config.debug) {
+                if (import.meta.env.DEV) {
                     console.error(e);
                 }
                 return;

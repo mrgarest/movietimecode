@@ -1,4 +1,3 @@
-import config from "config";
 import { eventApi } from "@/api/event";
 import { getDeviceToken } from "./user";
 import { EventType } from "@/enums/event";
@@ -13,7 +12,7 @@ export const event = async (
   type: EventType,
   value: number | string | null = null,
 ) => {
-  if (config.debug) return;
+  if (import.meta.env.DEV) return;
   try {
     const deviceToken = await getDeviceToken();
     await eventApi.send({

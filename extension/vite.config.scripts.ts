@@ -1,7 +1,7 @@
 import { defineConfig, PluginOption } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { buildDefineConfig, debugWarningPlugin } from "./vite.utils";
+import { buildDefineConfig } from "./vite.utils";
 
 /**
  * Build config for the extension scripts.
@@ -26,11 +26,11 @@ interface Target {
 
 const targets: Record<string, Target> = {
     content: {
-        input: "content/caesura.tsx",
+        input: "content/caesura/index.tsx",
         name: "caesura",
         format: "iife",
         cssFileName: "assets/content.css",
-        plugins: (mode) => [react(), tailwindcss(), debugWarningPlugin(mode)],
+        plugins: () => [react(), tailwindcss()],
     },
     auth: {
         input: "content/server/auth.ts",

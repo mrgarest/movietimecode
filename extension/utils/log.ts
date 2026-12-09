@@ -1,12 +1,11 @@
 import { TimecodeAction } from "@/enums/timecode";
 import { secondsToTime } from "./format";
-import config from "config";
 import { TimecodeSegment } from "@/types/timecode";
 
 /**
  * Logs information about the censorship action for debugging.
  */
-export function censorshipActionLog({
+const censorshipAction = ({
   error = false,
   isCensored,
   time,
@@ -18,8 +17,8 @@ export function censorshipActionLog({
   time: number;
   segment: TimecodeSegment;
   action: TimecodeAction | null;
-}) {
-  if (!config.debug) return;
+}) => {
+  if (!import.meta.env.DEV) return;
 
   const msg: string = [
     "✏️ Censorship Action",
@@ -31,5 +30,11 @@ export function censorshipActionLog({
     `• Segment end:   ${secondsToTime(segment.end_time)}`,
   ].join("\n");
 
-  !error ? console.log(msg) : console.error(msg);
-}
+  if (error) console.error(msg);
+  else console.log(msg);
+};
+
+/**
+ * Debug logs, only in a development build.
+ */
+export const log = { censorshipAction };

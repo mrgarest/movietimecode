@@ -1,9 +1,7 @@
 import { Button } from "@/app/components/ui/button";
-import { login } from "@/utils/navigation";
 import { useEffect, useRef, useState } from "react";
 import { User } from "@/types/user";
-import { getUser, logout } from "@/utils/user";
-import config from "config";
+import { getUser, login, logout } from "@/utils/user";
 import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +59,7 @@ export default function UserPage() {
                 }
                 setUser(user);
             } catch (e) {
-                if (config.debug) {
+                if (import.meta.env.DEV) {
                     console.error(e);
                 }
             }
@@ -75,7 +73,7 @@ export default function UserPage() {
                 <h1 className="text-h1">{i18n.t('user')}</h1>
                 {user == null && <p className="text-sm text-foreground font-normal" dangerouslySetInnerHTML={{
                     __html: i18n.t("authorizationDescription", {
-                        url: config.privacyPolicyUrl,
+                        url: `${import.meta.env.VITE_APP_SITE}/privacy`,
                         interpolation: {
                             escapeValue: false,
                         },

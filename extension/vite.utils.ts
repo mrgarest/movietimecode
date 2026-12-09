@@ -1,24 +1,23 @@
-import config from "./config.json";
 import path from "path";
-import { AliasOptions, Plugin, PluginOption, UserConfig } from "vite";
+import { AliasOptions, PluginOption, UserConfig } from "vite";
+import pkg from "./package.json";
 
-export const banner: string = `/**
+export const banner = (): string => `/**
  * Movie Timecode Browser Extension
  * Release date: ${new Date().toISOString().split("T")[0]}
- * @version ${config.version}
+ * @version ${pkg.version}
  * @author Garest
- * @link ${config.homepageUrl}
+ * @link https://movietimecode.garest.net
  * @license MIT
  */`;
 
 export const alias: AliasOptions = {
   "@": path.resolve(__dirname, "."),
-  config: path.resolve(__dirname, "config.json"),
 };
 
 /**
- * Source maps are only generated for development builds (`--mode development`),
- * so they never end up in a release build.
+ * Development build (`--mode development`, npm run dev): source maps and debug logs.
+ * A release build never has them.
  */
 export const isDevelopment = (mode: string) => mode === "development";
 
@@ -62,7 +61,7 @@ export const buildDefineConfig = (options: BuildDefineConfig): UserConfig => {
             options.cssFileName && asset.names.some((name) => name.endsWith(".css"))
               ? options.cssFileName
               : "assets/[name].[ext]",
-          banner: banner,
+          banner: banner(),
         },
       },
       cssCodeSplit: !options.cssFileName,
@@ -70,16 +69,3 @@ export const buildDefineConfig = (options: BuildDefineConfig): UserConfig => {
     },
   };
 };
-
-/**
- * Warns when a release build is made with debug enabled in config.json: events are not sent and errors are logged to the console.
- */
-export const debugWarningPlugin = (mode: string): Plugin => ({
-  name: "vite:debug-warning",
-  apply: "build",
-  buildStart() {
-    if (config.debug && !isDevelopment(mode)) {
-      this.warn('config.json has "debug": true — events are disabled in this release build.');
-    }
-  },
-});

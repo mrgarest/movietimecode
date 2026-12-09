@@ -1,83 +1,39 @@
-import { SiteDriver } from "@/types/sites";
+import { SiteDriver, SiteMovie } from "@/types/sites";
 import { waitForElement } from "@/utils/page";
+import { findYear, getText, YEAR_LINK } from "./helpers";
 
 /**
- * Text extraction tool.
- * @param selector
- * @returns
- */
-const getText = (selector: string): string | null =>
-  document.querySelector(selector)?.textContent?.trim() ?? null;
-
-/**
- * Get the iframe player.
- * @returns
+ * The iframe of the player.
  */
 const getPlayer = async (): Promise<HTMLIFrameElement | undefined> => {
-  if (
-    !document.querySelector<HTMLDivElement>(
-      ".movie-right .players-section .playlists-ajax",
-    )
-  ) {
-    return (
-      document.querySelector<HTMLIFrameElement>(
-        ".movie-right .players-section iframe[id^='pre']:not(#pre-trailer)",
-      ) ?? undefined
-    );
+  // Movie pages have one player, TV series a playlist that loads it later
+  if (!document.querySelector(".movie-right .players-section .playlists-ajax")) {
+    return document.querySelector<HTMLIFrameElement>(
+      ".movie-right .players-section iframe[id^='pre']:not(#pre-trailer)",
+    ) ?? undefined;
   }
-
-  try {
-    return await waitForElement<HTMLIFrameElement>(
-      ".movie-right .players-section .playlists-ajax iframe#playerfr",
-    );
-  } catch {
-    return undefined;
-  }
+  return waitForElement<HTMLIFrameElement>(
+    ".movie-right .players-section .playlists-ajax iframe#playerfr",
+  ).catch(() => undefined);
 };
 
 /**
- * Returns the container below the player where the control panel is mounted.
- * @returns
+ * The element under the player after which the control bar is mounted.
  */
-const getContainerForControlBar = (): HTMLDivElement | undefined =>
-  document.querySelector<HTMLDivElement>(
+const getContainerForControlBar = (): HTMLElement | undefined =>
+  document.querySelector<HTMLElement>(
     ".movie-right .players-section .playlists-ajax .playlists-player > .playlists-videos",
-  ) ??
-  document.querySelector<HTMLDivElement>(
+  ) ?? document.querySelector<HTMLElement>(
     ".movie-right .players-section .box.full-text.visible",
-  ) ??
-  undefined;
+  ) ?? undefined;
 
 /**
- * Get the movie title.
- * @returns
+ * Movie from the page.
  */
-const getTitle = (): string | null => getText(".alltitle .solototle, h1 .solototle");
+const getMovie = (): SiteMovie => ({
+  title: getText(".alltitle .solototle, h1 .solototle"),
+  originalTitle: getText(".alltitle .origintitle i, h1 + .origintitle i"),
+  year: findYear(YEAR_LINK),
+});
 
-/**
- * Get the original movie title.
- * @returns
- */
-const getOriginalTitle = (): string | null =>
-  getText(".alltitle .origintitle i, h1 + .origintitle i");
-
-/**
- * Get the year the movie was released.
- * @returns
- */
-const getYear = (): number | null => {
-  const match = document.body.innerHTML.match(
-    /:\/\/[a-z0-9.-]+\.[a-z0-9]+\/find\/year\/(\d+)\//i,
-  );
-  const year = match?.[1] ? parseInt(match[1], 10) : null;
-  return Number.isNaN(year) ? null : year;
-};
-
-export const uakinoDriver: SiteDriver = {
-  id: "uakino",
-  getPlayer,
-  getContainerForControlBar,
-  getTitle,
-  getOriginalTitle,
-  getYear,
-};
+export const uakinoDriver: SiteDriver = { getPlayer, getContainerForControlBar, getMovie };

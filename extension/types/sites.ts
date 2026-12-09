@@ -1,10 +1,11 @@
-type SiteID = "uakino" | "uaserials";
+export interface SiteMovie {
+  title?: string;
+  originalTitle?: string;
+  year?: number;
+}
 
 export interface SiteDriver {
-  id: SiteID;
   getPlayer(): Promise<HTMLIFrameElement | undefined>;
-  getContainerForControlBar(): HTMLDivElement | undefined;
-  getTitle(): string | null;
-  getOriginalTitle(): string | null;
-  getYear(): number | null;
+  getContainerForControlBar(): HTMLElement | undefined;
+  getMovie(): SiteMovie;
 }

@@ -1,21 +1,30 @@
 import type { Manifest } from "webextension-polyfill-ts";
-import config from "./config.json";
+import pkg from "./package.json";
+import { SITE_DOMAINS } from "./content/sites/domains";
+
+// Sites with players where the content script works, with their subdomains
+const sitePatterns = Object.values(SITE_DOMAINS).map((domain) => `*://*.${domain}/*`);
+
+// Domain of the address with its subdomains, for match patterns: *://*.example.com
+const hostOf = (url: string) => `*://*.${new URL(url).hostname}`;
 
 const icon = (size: number) => `/icons/${size}.png`;
 
-export default function getManifest() {
-  const baseUrl = config.baseUrl
-    .replace(/^https?:\/\//, "*://*.")
-    .replace(/(:\d+)(\/|$)/, "$2");
+/**
+ * Manifest of the extension.
+ */
+export default function getManifest(env: Record<string, string>, isDev: boolean) {
+  const siteHost = hostOf(env.VITE_APP_SITE);
+  const serverPatterns = [...new Set([siteHost, hostOf(env.VITE_APP_API)])].map((host) => `${host}/*`);
   return {
     name: "__MSG_appName__",
     description: "__MSG_appDesc__",
     author: "Garest",
-    version: config.version,
+    version: pkg.version,
     manifest_version: 3,
     minimum_chrome_version: "116",
     default_locale: "uk",
-    homepage_url: config.homepageUrl,
+    homepage_url: env.VITE_APP_SITE,
     commands: {
       "censoring-player-content": {
         suggested_key: {
@@ -33,26 +42,26 @@ export default function getManifest() {
       48: icon(48),
       128: icon(128),
     },
-    host_permissions: [`${baseUrl}/*`, ...config.hostPermissions.caesura],
+    host_permissions: [...serverPatterns, ...sitePatterns],
     content_scripts: [
       {
-        matches: [...config.hostPermissions.caesura],
+        matches: sitePatterns,
         js: ["assets/caesura.js"],
         css: ["assets/content.css"],
         run_at: "document_start",
       },
       {
         matches: [
-          `${baseUrl}/auth/callback*`,
-          ...(config.debug === true ? ["*://localhost/auth/callback*"] : []),
+          `${siteHost}/auth/callback*`,
+          ...(isDev ? ["*://localhost/auth/callback*"] : []),
         ],
         js: ["assets/sa.js"],
         run_at: "document_start",
       },
       {
         matches: [
-          `${baseUrl}/*`,
-          ...(config.debug === true ? ["*://localhost/*"] : []),
+          `${siteHost}/*`,
+          ...(isDev ? ["*://localhost/*"] : []),
         ],
         js: ["assets/post-command.js"],
         run_at: "document_start",

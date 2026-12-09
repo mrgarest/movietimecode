@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select"
 import { SettingsOBSClientNull } from '@/types/settings'
 import { Input } from '@/app/components/ui/input';
-import config from 'config';
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
@@ -96,7 +95,7 @@ export default function OBSControlPage() {
                 return;
             }
         } catch (e) {
-            if (config.debug) console.error(e);
+            if (import.meta.env.DEV) console.error(e);
         }
         toast.error(i18n.t("connectionFailed"));
         setObsClient(null);
@@ -146,7 +145,7 @@ export default function OBSControlPage() {
                 ? i18n.t("sourcesTestPartiallyPassed", { found: targets.length, total: obsSourceRules.length })
                 : i18n.t("sourcesTestPassed"));
         } catch (e) {
-            if (config.debug) console.error(e);
+            if (import.meta.env.DEV) console.error(e);
             toast.error(i18n.t("sourcesTestFailed"));
         }
         client.disconnect();

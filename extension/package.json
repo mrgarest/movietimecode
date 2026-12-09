@@ -1,11 +1,10 @@
 {
     "name": "movietimecode",
     "private": true,
+    "version": "6.0.0",
     "type": "module",
     "scripts": {
-        "dev": "vite",
         "lint": "eslint .",
-        "preview": "vite preview",
         "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
         "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
         "build:main": "vite build --config vite.config.ts",
@@ -14,12 +13,12 @@
         "build:post": "TARGET=post vite build --config vite.config.scripts.ts",
         "build:background": "TARGET=background vite build --config vite.config.scripts.ts",
         "build": "run-s typecheck build:main build:content build:auth build:post build:background",
-        "watch:main": "vite build --watch --mode development --config vite.config.ts",
-        "watch:content": "TARGET=content vite build --watch --mode development --config vite.config.scripts.ts",
-        "watch:auth": "TARGET=auth vite build --watch --mode development --config vite.config.scripts.ts",
-        "watch:post": "TARGET=post vite build --watch --mode development --config vite.config.scripts.ts",
-        "watch:background": "TARGET=background vite build --watch --mode development --config vite.config.scripts.ts",
-        "watch": "run-s clean && run-p watch:*"
+        "dev:main": "NODE_ENV=development vite build --watch --mode development --config vite.config.ts",
+        "dev:content": "NODE_ENV=development TARGET=content vite build --watch --mode development --config vite.config.scripts.ts",
+        "dev:auth": "NODE_ENV=development TARGET=auth vite build --watch --mode development --config vite.config.scripts.ts",
+        "dev:post": "NODE_ENV=development TARGET=post vite build --watch --mode development --config vite.config.scripts.ts",
+        "dev:background": "NODE_ENV=development TARGET=background vite build --watch --mode development --config vite.config.scripts.ts",
+        "dev": "run-s clean && run-p dev:*"
     },
     "dependencies": {
         "@hookform/resolvers": "^4.1.3",
@@ -31,7 +30,7 @@
         "@radix-ui/react-select": "^2.1.6",
         "@radix-ui/react-slot": "^1.2.3",
         "@radix-ui/react-switch": "^1.1.3",
-        "@tanstack/react-query": "^5.107.1",
+        "@tanstack/react-query": "^5.108.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "crypto-js": "^4.2.0",

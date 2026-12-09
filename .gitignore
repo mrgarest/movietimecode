@@ -27,7 +27,6 @@ lerna-debug.log*
 
 # Extension
 /extension/dist
-/extension/config.json
 
 # Server
 /server/.phpunit.cache

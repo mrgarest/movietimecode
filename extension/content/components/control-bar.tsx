@@ -5,10 +5,9 @@ import { renderMovieDialog, TimecodeSelect } from "./movie-dialog";
 import { renderQuestionDialog } from "./question-dialog";
 import { runAfterRateDialog } from "./rate-dialog";
 import { movieApi } from "@/api/movie";
-import config from "@/config.json";
 import { User } from "@/types/user";
-import { goToTab, login } from "@/utils/navigation";
-import { getUser } from "@/utils/user";
+import { goToTab } from "@/utils/navigation";
+import { getUser, login } from "@/utils/user";
 import { renderMovieCheckDialog } from "./movie-check/dialog";
 import { renderSanctionReportDialog } from "./sanction-report/dialog";
 import i18n from "@/lib/i18n";
@@ -103,7 +102,7 @@ export const ControlBar = ({ player, movie, onTurnOffCensorship, onCensorship }:
                 ]
             });
         } catch (e) {
-            if (config.debug) {
+            if (import.meta.env.DEV) {
                 console.error(e);
             }
         } finally {

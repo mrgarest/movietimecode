@@ -1,6 +1,5 @@
 import sha256 from "crypto-js/sha256";
 import Base64 from "crypto-js/enc-base64";
-import config from "config";
 import { OBSType, Scene, SceneItem } from "@/types/obs";
 
 interface Options {
@@ -95,7 +94,7 @@ export class OBSClient {
       this.ws = new WebSocket(`ws://${host}:${this.options.port}${path}`);
 
       this.ws.onerror = (event: any) => {
-        if (config.debug) {
+        if (import.meta.env.DEV) {
           console.error(event);
         }
         this.isConnected = false;
@@ -108,13 +107,13 @@ export class OBSClient {
         this.isConnected = false;
         this.cleanup("WebSocket closed");
         this.connectPromise?.resolve(false);
-        if (config.debug) console.log("[OBSClient] WebSocket Close");
+        if (import.meta.env.DEV) console.log("[OBSClient] WebSocket Close");
         if (this.onCloseListener != null) this.onCloseListener(event);
       };
       
       this.message();
       this.ws!.onopen = () => {
-        if (config.debug) console.log("[OBSClient] WebSocket Open");
+        if (import.meta.env.DEV) console.log("[OBSClient] WebSocket Open");
         if (OBSType.streamlabs == this.options.type) {
           this.connectId = this.nextId++;
           this.send({
@@ -169,7 +168,7 @@ export class OBSClient {
     this.keepAliveTimer = setInterval(() => {
       if (!this.isConnected) return;
       this.request("ping").catch((error) => {
-        if (config.debug) console.warn("[OBSClient] keepalive failed", error);
+        if (import.meta.env.DEV) console.warn("[OBSClient] keepalive failed", error);
       });
     }, this.keepAliveInterval);
   }
@@ -468,7 +467,7 @@ export class OBSClient {
       }));
     } catch (error) {
       // The type only picks the icon, so the list is still usable without it
-      if (config.debug) console.warn("[OBSClient] failed to get source types", error);
+      if (import.meta.env.DEV) console.warn("[OBSClient] failed to get source types", error);
       return items;
     }
   }
@@ -492,7 +491,7 @@ export class OBSClient {
     if (!this.ws) {
       if (this.onErrorListener)
         this.onErrorListener("WebSocket is not connected");
-      if (config.debug) console.error("WebSocket is not connected");
+      if (import.meta.env.DEV) console.error("WebSocket is not connected");
       return;
     }
     try {
@@ -503,7 +502,7 @@ export class OBSClient {
       this.ws.send(JSON.stringify(data));
     } catch (error) {
       if (this.onErrorListener != null) this.onErrorListener(error);
-      if (config.debug) console.error(error);
+      if (import.meta.env.DEV) console.error(error);
     }
   }
 

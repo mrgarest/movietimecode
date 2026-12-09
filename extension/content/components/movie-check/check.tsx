@@ -1,7 +1,6 @@
 import { ImdbContentRating, MovieCheckResponse, MovieCheckCompany, MovieSearchItem } from "@/types/movie";
 import { MovieType } from "@/enums/movie";
 import { useEffect, useState } from "react";
-import config from "config";
 import { movieApi } from "@/api/movie";
 import { formatYears, movieUrl } from "@/utils/movie";
 import { ImdbContentRatingId } from "@/enums/imdb";
@@ -41,7 +40,7 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                 incrementUsage("movieChecksCount");
             } else onError(i18n.t("checkFailed"));
         } catch (e) {
-            if (config.debug) {
+            if (import.meta.env.DEV) {
                 console.error(e);
             }
             onError(i18n.t("unknownError"));

@@ -1,4 +1,3 @@
-import config from "config";
 import { ServerResponse } from "@/types/response";
 import { ErrorCode } from "@/enums/error-code";
 
@@ -12,7 +11,8 @@ export interface RequestOptions {
   body?: unknown;
 }
 
-const API_PREFIX = "/api/v3";
+// Address of the API with its version, without the slash at the end
+const API_URL = import.meta.env.VITE_APP_API.replace(/\/+$/, "");
 
 /**
  * Full URL of an API method on the server.
@@ -20,7 +20,7 @@ const API_PREFIX = "/api/v3";
  * @param query Query parameters.
  */
 export const apiUrl = (path: string, query?: RequestOptions["query"]): string => {
-  const url = new URL(API_PREFIX + path, config.baseUrl);
+  const url = new URL(API_URL + path);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== null && value !== undefined) url.searchParams.set(key, String(value));
   }
@@ -66,9 +66,9 @@ export const request = async <T extends ServerResponse = ServerResponse>(
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     if (typeof response?.success === "boolean") return response;
-    if (config.debug) console.error("Unexpected API response", path, response);
+    if (import.meta.env.DEV) console.error("Unexpected API response", path, response);
   } catch (e) {
-    if (config.debug) console.error("API request failed", path, e);
+    if (import.meta.env.DEV) console.error("API request failed", path, e);
   }
   return notReceived<T>();
 };

@@ -1,4 +1,3 @@
-import config from "config";
 import { User } from "@/types/user";
 import { getDeviceToken, getUser } from "@/utils/user";
 import { event } from "@/utils/event";
@@ -65,13 +64,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 /**
- * Checks that the URL leads to the server from the config (the same origin).
+ * Checks that the URL leads to the site of the server (the same origin as VITE_APP_SITE).
  * @param url
  */
 const isServerUrl = (url: unknown): boolean => {
   if (typeof url !== "string") return false;
   try {
-    return new URL(url).origin === new URL(config.baseUrl).origin;
+    return new URL(url).origin === new URL(import.meta.env.VITE_APP_SITE).origin;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Checks that the URL is a method of the API (VITE_APP_API): only these requests get the user's token.
+ * @param url
+ */
+const isApiUrl = (url: unknown): boolean => {
+  if (typeof url !== "string") return false;
+  try {
+    const target = new URL(url);
+    const api = new URL(import.meta.env.VITE_APP_API.replace(/\/*$/, "/"));
+    return target.origin === api.origin && target.pathname.startsWith(api.pathname);
   } catch {
     return false;
   }
@@ -108,7 +122,7 @@ const fetchData = (
     return false;
   }
   // The user's token goes only to our server
-  if (!isServerUrl(message.url)) {
+  if (!isApiUrl(message.url)) {
     sendResponse({ error: "URL is not allowed" });
     return false;
   }
@@ -129,9 +143,7 @@ const fetchData = (
         options.headers["Authorization"] = `Bearer ${user.accessToken}`;
       }
 
-      if (config.version) {
-        options.headers["Extension-Version"] = config.version;
-      }
+      options.headers["Extension-Version"] = chrome.runtime.getManifest().version;
 
       const response = await fetch(message.url, options);
       const data = await response.json();

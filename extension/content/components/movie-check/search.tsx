@@ -2,7 +2,6 @@ import { MovieSearchItem } from "@/types/movie";
 import { formatYears } from "@/utils/movie";
 import { MovieTypeIcon } from "../movie-type-icon";
 import { useEffect, useState } from "react";
-import config from "config";
 import { movieApi } from "@/api/movie";
 import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -44,7 +43,7 @@ export default function SearchMovie({ title, year = null, heading, autoSelect = 
                 } else onError(i18n.t("filmNotFound"));
             } else onError(i18n.t("unknownError"));
         } catch (e) {
-            if (config.debug) {
+            if (import.meta.env.DEV) {
                 console.error(e);
             }
             onError(i18n.t("unknownError"));

@@ -2,7 +2,6 @@ import { ChatbotAccess, ChatbotAction } from "@/enums/chatbot";
 import { BlurPower, TimecodeAction } from "@/enums/timecode";
 import { ChatbotCommand } from "@/types/chatbot";
 import { Settings } from "@/types/settings";
-import config from "config";
 
 // Default settings for the extension.
 export const DEFAULT_SETTINGS: Settings = {
@@ -168,7 +167,7 @@ class SettingsManager {
     return (newValue: Settings[K]) => {
       setter(newValue);
       chrome.storage.local.set({ [key]: newValue }, () => {
-        if (chrome.runtime.lastError && config.debug) {
+        if (chrome.runtime.lastError && import.meta.env.DEV) {
           console.error(`Error saving ${key}:`, chrome.runtime.lastError);
         }
       });
@@ -217,7 +216,7 @@ export const incrementUsage = async (
     const count = await settings.getAsync(key);
     await settings.set({ [key]: count + 1 });
   } catch (e) {
-    if (config.debug) {
+    if (import.meta.env.DEV) {
       console.error(e);
     }
   }
@@ -313,7 +312,7 @@ export const migrateSettings = async (): Promise<void> => {
     await chrome.storage.local.set(migratedSettings);
     await chrome.storage.sync.remove("settings");
 
-    if (config.debug)
+    if (import.meta.env.DEV)
       console.log("Settings migrated from sync to local:", migratedSettings);
   }
 

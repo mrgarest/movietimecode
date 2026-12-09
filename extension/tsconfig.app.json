@@ -25,10 +25,7 @@
         "paths": {
             "@/*": [
                 "./*"
-            ],
-            "config": [
-                "./config.json"
-            ],
+            ]
         }
     },
     "include": [

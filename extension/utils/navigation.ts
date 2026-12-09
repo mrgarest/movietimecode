@@ -1,5 +1,3 @@
-import config from "config";
-
 /**
  * Sends a message to the background script to navigate to a specific extension tab or URL.
  * @param params Object containing navigation parameters.
@@ -18,9 +16,3 @@ export const goToTab = ({
     to: to,
     url: url,
   });
-
-/**
- * Opens a new tab for authorization
- */
-export const login = () =>
-  goToTab({ url: `${config.baseUrl}/login/extension` });

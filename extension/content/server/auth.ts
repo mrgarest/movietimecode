@@ -1,4 +1,3 @@
-import config from "config";
 import { authApi } from "@/api/auth";
 import { PostMessageSource } from "@/enums/post-command";
 import { settings } from "@/utils/settings";
@@ -64,7 +63,7 @@ const onMessage = async (event: any) => {
       return;
     }
   } catch (e) {
-    if (config.debug) {
+    if (import.meta.env.DEV) {
       console.error(e);
     }
   }

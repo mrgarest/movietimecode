@@ -4,7 +4,6 @@ import { removeDialog, renderDialog } from "@/utils/dialog";
 import { copy } from "@/utils/helpers";
 import i18n from "@/lib/i18n";
 import { settings, shouldShowRateDialog } from "@/utils/settings";
-import config from "config";
 import { Button } from "./ui/button";
 
 interface RootProps {
@@ -46,7 +45,7 @@ const CopyLinkItem = () => {
         return () => clearTimeout(timer);
     }, [status]);
 
-    const handleCopy = async () => setStatus(await copy(config.homepageUrl) ? "copied" : "failed");
+    const handleCopy = async () => setStatus(await copy(import.meta.env.VITE_APP_SITE) ? "copied" : "failed");
 
     const description = {
         copied: i18n.t("rateDialog.share.copied"),
@@ -71,12 +70,12 @@ const RateDialog = ({ onDismiss }: RootProps) => (
                 icon={Chrome}
                 title={i18n.t("rateDialog.store.title")}
                 description={i18n.t("rateDialog.store.description")}
-                href={`${config.chromeWebStoreUrl}/reviews`} />
+                href={`${import.meta.env.VITE_CHROME_WEB_STORE}/reviews`} />
             <RateLink
                 icon={Github}
                 title={i18n.t("rateDialog.github.title")}
                 description={i18n.t("rateDialog.github.description")}
-                href={config.gitHubUrl} />
+                href={import.meta.env.VITE_GITHUB} />
             <CopyLinkItem />
         </div>
         <div className="mt:flex mt:justify-end">
@@ -114,7 +113,7 @@ export const dismissRateDialog = () => {
     removeDialog(container);
     container = undefined;
     settings.set({ rateDialogShown: true }).catch((e) => {
-        if (config.debug) {
+        if (import.meta.env.DEV) {
             console.error(e);
         }
     });

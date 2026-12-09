@@ -1,4 +1,3 @@
-import config from "config";
 import { User, UserTwitch } from "@/types/user";
 import { twitchApi } from "@/api/twitch";
 import { getUser } from "./user";
@@ -48,7 +47,7 @@ export const refreshTwitchToken = async (
 
     return twitch;
   } catch (err) {
-    if (config.debug) {
+    if (import.meta.env.DEV) {
       console.error("Failed to refresh Twitch token:", err);
     }
     return null;

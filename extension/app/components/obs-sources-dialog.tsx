@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppWindow, Aperture, Ban, Camera, Clapperboard, Eye, EyeOff, Film, Folder, Gamepad2, Globe, Image, Layers, LucideIcon, Monitor, RefreshCw, Square, Type, X } from "lucide-react";
-import config from "config";
 import toast from "react-hot-toast";
 import { OBSClient } from "@/lib/obs/client";
 import { OBSSourceAction, OBSSourceRule, OBSType, Scene, SceneItem } from "@/types/obs";
@@ -71,7 +70,7 @@ export default function OBSSourcesDialog({ obsClient, rules, onSave, onClose }: 
         try {
             result = await client.getSceneItems(scene);
         } catch (e) {
-            if (config.debug) console.error(e);
+            if (import.meta.env.DEV) console.error(e);
             failed = true;
         }
         // Ignore a late answer for a scene the user has already left
@@ -108,7 +107,7 @@ export default function OBSSourcesDialog({ obsClient, rules, onSave, onClose }: 
             selectedSceneNameRef.current = initial?.name ?? null;
             if (initial) await loadItems(initial);
         } catch (e) {
-            if (config.debug) console.error(e);
+            if (import.meta.env.DEV) console.error(e);
             if (clientRef.current === client) setStatus("error");
         }
     }, [obsClient, loadItems]);
@@ -171,7 +170,7 @@ export default function OBSSourcesDialog({ obsClient, rules, onSave, onClose }: 
 
             onSave(kept, draft.size - kept.length);
         } catch (e) {
-            if (config.debug) console.error(e);
+            if (import.meta.env.DEV) console.error(e);
             toast.error(i18n.t("failedGetSources"));
             setSaving(false);
         }

@@ -13,6 +13,15 @@ interface PlayerMessage {
  *
  * @param initial - Optional initial iframe element.
  */
+const BLUR_CLASSES: Record<BlurPower, string> = {
+  [BlurPower.light]: "mt-player-blur-light",
+  [BlurPower.strong]: "mt-player-blur-strong",
+  [BlurPower.max]: "mt-player-blur-max",
+  [BlurPower.base]: "mt-player-blur-base",
+};
+
+export type PlayerController = ReturnType<typeof createPlayerController>;
+
 export const createPlayerController = (initial?: HTMLIFrameElement) => {
   let player = initial;
 
@@ -85,18 +94,17 @@ export const createPlayerController = (initial?: HTMLIFrameElement) => {
     setBlur: (enabled: boolean, blurPower: BlurPower) => {
       if (!player) return;
 
-      const blurClasses: Record<BlurPower, string> = {
-        [BlurPower.light]: "mt-player-blur-light",
-        [BlurPower.strong]: "mt-player-blur-strong",
-        [BlurPower.max]: "mt-player-blur-max",
-        [BlurPower.base]: "mt-player-blur-base",
-      };
-
       const cn =
         blurPower != null
-          ? blurClasses[blurPower]
-          : blurClasses[BlurPower.base];
+          ? BLUR_CLASSES[blurPower]
+          : BLUR_CLASSES[BlurPower.base];
       player.classList.toggle(cn, enabled);
     },
+
+    /**
+     * Returns whether any blur is applied to the player.
+     */
+    isBlurred: () =>
+      !!player && Object.values(BLUR_CLASSES).some((cn) => player!.classList.contains(cn)),
   };
 };

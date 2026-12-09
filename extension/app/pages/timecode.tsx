@@ -1,71 +1,195 @@
 import { useLocation } from "react-router-dom";
 import NotFound from "./not-found";
-import config from "config";
-import { User } from "@/types/user";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/app/components/ui/button";
-import { login } from "@/utils/navigation";
 import { cn } from "@/lib/utils";
 import { MovieSearchItem } from "@/types/movie";
+import { MovieType } from "@/enums/movie";
+import { movieApi } from "@/api/movie";
 import { Footer } from "@/app/components/footer";
-import { getUser } from "@/utils/user";
+import { getUser, login } from "@/utils/user";
 import i18n from "@/lib/i18n";
-import TimecodeEditorPage from "@/app/components/timecode/timecode-editor";
+import TimecodeEditor, { EditorEpisode, EditorTarget } from "@/app/components/timecode/editor";
 import SearchMoviePage from "@/app/components/timecode/search-movie";
+import EpisodeStep, { EpisodeStepMode } from "@/app/components/timecode/episode-step";
+import { HeaderMovie, headerFromSearch, headerFromTimecode } from "@/app/components/timecode/movie-header";
+import { authorEpisodesQuery, myEpisodesQuery, timecodeEditorQuery, tvSeasonsQuery } from "@/app/components/timecode/queries";
+
+// Steps of the page: a TV series goes search -> episode -> editor, a movie search -> editor
+type Step = "auth" | "search" | "episode" | "editor";
+
+interface EpisodeStepState {
+    key: number;
+    movie: HeaderMovie;
+    movieId: number;
+    season: number | null;
+    episode: number | null;
+}
+
+/**
+ * Whether the editor already has this target open.
+ */
+const isSameTarget = (a: EditorTarget, b: EditorTarget): boolean => {
+    if (a.type === "existing" || b.type === "existing") {
+        return a.type === "existing" && b.type === "existing" && a.timecodeId === b.timecodeId;
+    }
+    return a.movieId === b.movieId && a.episode?.season === b.episode?.season && a.episode?.episode === b.episode?.episode;
+};
 
 export default function TimecodePage() {
+    const queryClient = useQueryClient();
     const [isLoading, setLoading] = useState<boolean>(true);
     const [finalMessage, setFinalMessage] = useState<string | null>(null);
     const [isHideContent, setHideContent] = useState<boolean>(true);
-    const [step, setStep] = useState<number>(0);
-    const [movie, setMovie] = useState<MovieSearchItem | null>(null);
+    const [step, setStep] = useState<Step>("auth");
+    const [episodeStep, setEpisodeStep] = useState<EpisodeStepState | null>(null);
+    // The editor stays open (hidden) while another episode is chosen, so its unsaved changes are kept
+    const [editor, setEditor] = useState<{ key: number; target: EditorTarget } | null>(null);
+    const [isEditorDirty, setEditorDirty] = useState<boolean>(false);
+    // Loading of the page's own steps; separate, so that the search turning its loading off does not hide it
+    const [isStepLoading, setStepLoading] = useState<boolean>(false);
 
     // Extracts parameters from URL
     const location = useLocation();
     const searchParams = new URLSearchParams(location.search);
-    const timecodeId = searchParams.get("id");
+    const timecodeId = Number(searchParams.get("id")) || null;
     const query = searchParams.get("q");
     const year = searchParams.get("y");
     const movieId = searchParams.get("movie_id");
-    // Open the editor of a TV series with the choice of the episode:
+    // Open a timecode of a TV series with the choice of the episode:
     // "1" - all episodes (the user's own are marked), "author" - only the episodes of the timecode author
     const selectEpisodeParam = searchParams.get("select_episode");
-    const selectEpisode = selectEpisodeParam === "author" ? "author" : selectEpisodeParam === "1" ? "all" : null;
+    const [episodeMode] = useState<EpisodeStepMode>(
+        selectEpisodeParam === "author" && timecodeId ? { type: "author", timecodeId } : { type: "all" }
+    );
+
+    /**
+     * Opens the editor for the target; the editor of the previous target is closed.
+     */
+    const openEditor = (target: EditorTarget) => {
+        setEditor({ key: Date.now(), target });
+        setEditorDirty(false);
+        setStep("editor");
+    };
+
+    /**
+     * Opens the episode step of a TV series. Its data is loaded first, so the step opens already filled.
+     */
+    const openEpisodeStep = async (state: Omit<EpisodeStepState, "key">) => {
+        setStepLoading(true);
+        await Promise.all([
+            // Errors are shown by the step itself
+            queryClient.query(tvSeasonsQuery(state.movieId)).catch(() => {}),
+            episodeMode.type === "author"
+                ? queryClient.query(authorEpisodesQuery(episodeMode.timecodeId)).catch(() => {})
+                : queryClient.query(myEpisodesQuery(state.movieId)).catch(() => {}),
+        ]);
+        setEpisodeStep({ ...state, key: Date.now() });
+        setStep("episode");
+        setStepLoading(false);
+    };
 
     useEffect(() => {
         // Removes parameters from URL
         window.history.replaceState(null, "", window.location.href.split("?")[0]);
 
         /**
-         * Checks authorization and launches a method to retrieve data from the backend.
+         * Checks authorization and opens the first step.
          */
         const init = async () => {
             try {
-                const user: User | undefined = await getUser();
-                if (!user) {
-                    setHideContent(false);
-                    setLoading(false);
+                if (!await getUser()) return;
+
+                if (!timecodeId) {
+                    setStep("search");
                     return;
                 }
-                setStep(timecodeId ? 2 : 1);
-            } catch (e) {
-                if (config.debug) {
-                    console.error(e);
+
+                // A timecode of a TV series opens with the choice of the episode, if asked
+                if (selectEpisodeParam) {
+                    const timecode = await queryClient.query(timecodeEditorQuery(timecodeId));
+                    if (timecode.success && timecode.type === MovieType.TV) {
+                        await openEpisodeStep({
+                            movie: headerFromTimecode(timecode),
+                            movieId: timecode.movie_id,
+                            season: timecode.season,
+                            episode: timecode.episode,
+                        });
+                        return;
+                    }
                 }
+                openEditor({ type: "existing", timecodeId });
+            } catch (e) {
+                if (import.meta.env.DEV) console.error(e);
+            } finally {
+                setHideContent(false);
+                setLoading(false);
             }
-            setHideContent(false);
-            setLoading(false);
         };
         init();
     }, []);
 
     /**
-     * Saves the selected movie and proceeds to the next step.
-     * @param movie
+     * The movie chosen in the search: a TV series goes to the choice of the episode, a movie to the editor.
      */
-    const handleSelectedMovie = (movie: MovieSearchItem) => {
-        setMovie(movie);
-        setStep(2);
+    const handleSelectedMovie = async (movie: MovieSearchItem) => {
+        if (movie.type === MovieType.TV) {
+            // The series is imported right away to load its seasons
+            setStepLoading(true);
+            setStep("episode");
+            const id = await movieApi.resolveId(movie);
+            if (!id) {
+                setStepLoading(false);
+                setFinalMessage(i18n.t("filmNotFound"));
+                return;
+            }
+            await openEpisodeStep({ movie: headerFromSearch(movie), movieId: id, season: null, episode: null });
+            return;
+        }
+
+        openEditor(movie.timecode_id
+            ? { type: "existing", timecodeId: movie.timecode_id }
+            : {
+                type: "new",
+                movie: headerFromSearch(movie),
+                movieType: movie.type,
+                movieId: movie.id ?? null,
+                searchItem: movie,
+                episode: null,
+            });
+    };
+
+    /**
+     * The episode chosen: its timecode is opened, or a new one for the episode.
+     * Unsaved changes of the open editor are lost only after a confirmation.
+     */
+    const handleEpisodeSelected = (season: number, episode: number, episodeTimecodeId: number | null) => {
+        if (!episodeStep) return;
+        const target: EditorTarget = episodeTimecodeId
+            ? { type: "existing", timecodeId: episodeTimecodeId }
+            : {
+                type: "new",
+                movie: episodeStep.movie,
+                movieType: MovieType.TV,
+                movieId: episodeStep.movieId,
+                searchItem: null,
+                episode: { season, episode },
+            };
+
+        if (editor && isSameTarget(editor.target, target)) {
+            setStep("editor");
+            return;
+        }
+        if (editor && isEditorDirty && !window.confirm(i18n.t("unsavedChangesWillBeLost"))) return;
+        openEditor(target);
+    };
+
+    /**
+     * The button to choose another episode in the editor.
+     */
+    const handleChangeEpisode = (current: EditorEpisode) => {
+        openEpisodeStep(current);
     };
 
     if (!query && !timecodeId) {
@@ -80,13 +204,12 @@ export default function TimecodePage() {
     return (
         <>
             <div className={cn("max-w-160 mx-auto w-full pt-8 gap-8 min-h-screen space-y-8", isHideContent && 'hidden')}>
-                {step == 0 && <div className="space-y-4 text-center">
+                {step == "auth" && <div className="space-y-4 text-center">
                     <div className="text-2xl text-foreground font-bold">{i18n.t("authorizationRequired")}</div>
                     <div className="text-base text-foreground">{i18n.t("authorizationRequiredDescription")}</div>
                     <Button onClick={() => login()}>{i18n.t("login")}</Button>
-                </div>
-                }
-                {step == 1 && query && <SearchMoviePage
+                </div>}
+                {step == "search" && query && <SearchMoviePage
                     query={query}
                     year={Number(year) || null}
                     movieId={Number(movieId) || null}
@@ -95,16 +218,27 @@ export default function TimecodePage() {
                     onHideContent={setHideContent}
                     onLoading={setLoading} />
                 }
-                {step == 2 && <TimecodeEditorPage
-                    id={Number(timecodeId) || null}
-                    selectEpisode={selectEpisode}
-                    movieSearch={movie}
-                    onMessage={setFinalMessage}
-                    onLoading={setLoading} />
+                {step == "episode" && episodeStep && <EpisodeStep
+                    key={episodeStep.key}
+                    movie={episodeStep.movie}
+                    movieId={episodeStep.movieId}
+                    mode={episodeMode}
+                    season={episodeStep.season}
+                    episode={episodeStep.episode}
+                    onSelected={handleEpisodeSelected} />
                 }
+                {editor && <div className={cn("space-y-8", step != "editor" && "hidden")}>
+                    <TimecodeEditor
+                        key={editor.key}
+                        target={editor.target}
+                        onChangeEpisode={handleChangeEpisode}
+                        onDirtyChange={setEditorDirty}
+                        onMessage={setFinalMessage}
+                        onLoading={setLoading} />
+                </div>}
                 <Footer />
             </div>
-            {isLoading && <div className={cn("fixed top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center pointer-events-auto overflow-hidden", !isHideContent && "bg-black/50")}>
+            {(isLoading || isStepLoading) && <div className={cn("fixed top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center pointer-events-auto overflow-hidden", !isHideContent && "bg-black/50")}>
                 <div role="status">
                     <svg aria-hidden="true" className="size-18 text-gray-800 animate-spin fill-white" viewBox="0 0 100 101"
                         fill="none" xmlns="http://www.w3.org/2000/svg">

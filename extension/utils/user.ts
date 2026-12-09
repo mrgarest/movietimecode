@@ -1,4 +1,3 @@
-import config from "config";
 import { goToTab } from "./navigation";
 import { User } from "@/types/user";
 import CryptoJS from "crypto-js";
@@ -8,7 +7,7 @@ import { settings } from "./settings";
  * Opens a new tab for authorization.
  */
 export const login = () =>
-  goToTab({ url: `${config.baseUrl}/login/extension` });
+  goToTab({ url: `${import.meta.env.VITE_APP_SITE}/login/extension` });
 
 /**
  * Log out of the system.

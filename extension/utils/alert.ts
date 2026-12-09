@@ -1,4 +1,3 @@
-import config from "config";
 
 /**
  * Plays an audio alert.
@@ -10,7 +9,7 @@ export function playAlertSound() {
 
   audio.play().catch((err) => {
     audio = null;
-    if (config.debug) {
+    if (import.meta.env.DEV) {
       console.error("Aler sound error", err);
     }
   });

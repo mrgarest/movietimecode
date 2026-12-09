@@ -1,4 +1,3 @@
-import config from "config";
 import {
   getChannel,
   getDisplayName,
@@ -67,7 +66,7 @@ export default class ChatClient {
 
       this.ws.onopen = () => {
         if (!this.ws) return;
-        if (config.debug) {
+        if (import.meta.env.DEV) {
           console.log("[ChatClient] WebSocket Open");
         }
         this.ws.send(
@@ -80,7 +79,7 @@ export default class ChatClient {
       };
 
       this.ws.onerror = (event: any) => {
-        if (config.debug) {
+        if (import.meta.env.DEV) {
           console.error(event);
         }
         this.isConnected = false;
@@ -92,7 +91,7 @@ export default class ChatClient {
 
       this.ws.onclose = () => {
         this.isConnected = false;
-        if (config.debug) console.log("[ChatClient] WebSocket Close");
+        if (import.meta.env.DEV) console.log("[ChatClient] WebSocket Close");
         if (this.onCloseListener != null) this.onCloseListener();
       };
 

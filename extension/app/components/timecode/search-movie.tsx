@@ -1,5 +1,4 @@
 import { movieApi } from "@/api/movie";
-import config from "config";
 import { useEffect, useState } from "react";
 import { MovieSearchResponse, MovieSearchItem } from "@/types/movie";
 import { logout } from "@/utils/user";
@@ -69,7 +68,7 @@ export default function SearchMoviePage({ query, year = null, movieId = null, on
                     onMessage(i18n.t("unknownError"));
             }
         } catch (e) {
-            if (config.debug) {
+            if (import.meta.env.DEV) {
                 console.error(e);
             }
         }

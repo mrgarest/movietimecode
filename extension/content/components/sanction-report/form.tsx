@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { DateTime } from "luxon";
 import { X } from "lucide-react";
-import config from "config";
 import { MovieSearchItem } from "@/types/movie";
 import { SanctionReason, SanctionType } from "@/enums/sanction";
 import { ErrorCode } from "@/enums/error-code";
@@ -98,7 +97,7 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
                     break;
             }
         } catch (e) {
-            if (config.debug) {
+            if (import.meta.env.DEV) {
                 console.error(e);
             }
             onError(i18n.t("unknownError"));

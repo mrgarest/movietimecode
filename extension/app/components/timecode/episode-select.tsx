@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { movieApi } from "@/api/movie";
+import { tvSeasonsQuery } from "./queries";
 import { Input } from "@/app/components/ui/input";
 import { Spinner } from "@/app/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
@@ -14,20 +14,6 @@ interface RootProps {
     onlyEpisodes?: { season: number | null; episode: number | null }[] | null;
     onChange: (season: number | null, episode: number | null) => void;
 };
-
-/**
- * Query of the seasons of a TV series, the editor loads it in advance so the step opens already filled.
- */
-export const tvSeasonsQuery = (movieId: number | null) => ({
-    queryKey: ["tv-seasons", movieId],
-    staleTime: 10 * 60 * 1000,
-    queryFn: async () => {
-        if (movieId == null) return [];
-        const response = await movieApi.seasons(movieId);
-        if (!response.success) throw new Error(String(response.error?.code ?? "unknownError"));
-        return response.seasons ?? [];
-    },
-});
 
 export default function EpisodeSelect({ movieId, season, episode, userEpisodes, onlyEpisodes = null, onChange }: RootProps) {
     const seasonsQuery = useQuery({
