@@ -1,6 +1,6 @@
 {
     "seoTitle": "Movie Timecode — перевірка фільмів для Twitch",
-    "seoDescription": "Це зручне браузерне розширення, яке автоматично приховує небажані сцени під час трансляції фільмів на Twitch",
+    "seoDescription": "Це зручне браузерне розширення, яке автоматично приховує небажані сцени під час трансляції фільмів і серіалів на Twitch",
     "seoTitleMoviesWithTimecodes": "Перевірені фільми з таймкодами для Twitch",
     "seoDescriptionMoviesWithTimecodes": "Список перевірених фільмів з таймкодами для перегляду на Twitch",
     "seoTitleMoviesWithTimecodesGenre": "{{genre}} — фільми з таймкодами для Twitch",

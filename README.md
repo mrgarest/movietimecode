@@ -1,27 +1,27 @@
 # Movie Timecode
 
-Це [розширення](https://chromewebstore.google.com/detail/movie-timecode/oicfghfgplgplodmidellkbfoachacjb) допоможе вам автоматично приховувати небажані сцени під час трансляцій фільмів на Twitch, щоб уникнути порушень правил платформи *(але це не точно* 😅 *)*.
+Це [розширення](https://chromewebstore.google.com/detail/oicfghfgplgplodmidellkbfoachacjb) допоможе вам автоматично приховувати небажані сцени під час трансляцій фільмів і серіалів на Twitch, щоб уникнути порушень правил платформи *(але це не точно* 😅 *)*.
 
 **Наразі розширення працює лише на сайтах uakino.best та uaserials.com.**
 
 ## Як працює цензурування?
 
-1. Встановіть [розширення](https://chromewebstore.google.com/detail/movie-timecode/oicfghfgplgplodmidellkbfoachacjb).
-2. Перейдіть на сайт UAKino і виберіть потрібний фільм.
+1. Встановіть [розширення](https://chromewebstore.google.com/detail/oicfghfgplgplodmidellkbfoachacjb).
+2. Перейдіть на сайт UAKino або UASerials і виберіть потрібний фільм чи серіал.
 3. Під відеоплеєром мають з'явитися нові кнопки управління. Натисніть кнопку пошук таймкодів, щоб знайти доступні таймкоди.
 4. Підтвердіть вибір, і розширення автоматично активує цензурування зазначених сцен.
 
 ## Можливості розширення
 
 - Можливість додавання власних таймкодів.
-- Приховання небажаних сцен у фільмах по заданих таймкодах.
+- Приховання небажаних сцен у фільмах і серіалах по заданих таймкодах.
 - Підключення до OBS або Streamlabs, щоб приховувати або показувати вибрані джерела під час цензурування.
 - Можливість поверхневої перевірки фільму (рік, студії, дистриб'ютори, бани, вміст тощо). *Слід зазначити, що фільми в принципі не можна переглядати на Twitch.*
 - Чат-бот, який дозволяє вашим глядачам користуватися командами в чаті, щоб дізнатися назву фільму, поточний час перегляду та виконувати інші корисні дії.
 
 ## Корисні посилання
 
-- Розширення в [Chrome Web Store](https://chromewebstore.google.com/detail/movie-timecode/oicfghfgplgplodmidellkbfoachacjb).
+- Розширення в [Chrome Web Store](https://chromewebstore.google.com/detail/oicfghfgplgplodmidellkbfoachacjb).
 - [Сайт](https://movietimecode.garest.net).
 - [Telegram канал з таймкодами](https://t.me/+B-6MNbF-t6cyZDVi).
 - [Політика конфіденційності](https://movietimecode.garest.net/privacy).
