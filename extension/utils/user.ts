@@ -1,6 +1,5 @@
 import { goToTab } from "./navigation";
 import { User } from "@/types/user";
-import CryptoJS from "crypto-js";
 import { settings } from "./settings";
 
 /**
@@ -40,7 +39,9 @@ export const getDeviceToken = async (): Promise<string> => {
   let deviceToken = await settings.getAsync("deviceToken");
   if (deviceToken) return deviceToken;
 
-  deviceToken = CryptoJS.lib.WordArray.random(18).toString();
+  deviceToken = Array.from(crypto.getRandomValues(new Uint8Array(18)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   settings.set({ deviceToken });
 
   return deviceToken;

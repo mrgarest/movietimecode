@@ -1,5 +1,4 @@
 import Cookies from "js-cookie"; // TODO(remove-device-token-cookie-migration)
-import CryptoJS from "crypto-js";
 
 /**
  * Get the existing token or create a new one, store it in localStorage, and return it
@@ -12,7 +11,9 @@ export const getDeviceToken = (): string => {
         if (storedToken) return storedToken;
     } catch {}
 
-    const deviceToken = CryptoJS.lib.WordArray.random(18).toString();
+    const deviceToken = Array.from(crypto.getRandomValues(new Uint8Array(18)), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+    ).join("");
 
     try {
         localStorage.setItem("device_token", deviceToken);

@@ -1,5 +1,3 @@
-import sha256 from "crypto-js/sha256";
-import Base64 from "crypto-js/enc-base64";
 import { OBSType, Scene, SceneItem } from "@/types/obs";
 
 interface Options {
@@ -371,19 +369,16 @@ export class OBSClient {
           this.connectPromise?.resolve(false);
           return;
         }
-        const hash = Base64.stringify(
-          sha256(this.options.auth + data.d.authentication.salt)
-        )!;
-
-        this.send({
-          op: 1,
-          d: {
-            rpcVersion: 1,
-            authentication: Base64.stringify(
-              sha256(hash + data.d.authentication.challenge)
-            ),
-          },
-        });
+        const { salt, challenge } = data.d.authentication;
+        sha256Base64(this.options.auth + salt)
+          .then((secret) => sha256Base64(secret + challenge))
+          .then((authentication) => {
+            this.send({ op: 1, d: { rpcVersion: 1, authentication } });
+          })
+          .catch(() => {
+            this.isConnected = false;
+            this.connectPromise?.resolve(false);
+          });
         return;
       }
       case 2:
@@ -521,4 +516,12 @@ export class OBSClient {
   public onError(onErrorListener: (msg: any) => void) {
     this.onErrorListener = onErrorListener;
   }
+}
+
+/**
+ * Computes the SHA-256 hash of a string and returns it in Base64.
+ */
+async function sha256Base64(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
 }
