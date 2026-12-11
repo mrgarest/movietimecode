@@ -17,6 +17,7 @@ import { incrementUsage } from "@/utils/settings";
 import { cn } from "@/lib/utils";
 import { TimecodeTag } from "@/enums/timecode";
 import { TwitchContentClassification } from "@/enums/twitch";
+import { debug } from "../debug/store";
 
 export interface TimecodeSelect {
     contentClassifications: number[];
@@ -208,6 +209,12 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
         }
 
         if (step == "timecode" && timecode) {
+            const { season = null, episode = null } = author.timecode;
+            debug.setState({
+                movie: { ...debug.getState().movie, id: data.id },
+                timecode: { id: author.timecode.id, author: author.user.username, season, episode },
+            });
+            debug.info("censorship", "timecodeSelected", { author: author.user.username });
             onSelected({
                 contentClassifications: timecode.content_classifications ?? [],
                 segments: timecode.segments ?? []
@@ -298,7 +305,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
                                 <div>{i18n.t('episode')}</div>
                                 <div>{i18n.t('seasonEpisode', { season: author.timecode.season, episode: author.timecode.episode })}</div>
                             </>}
-                            <div>{i18n.t(author.timecode.segment_count > 0 ? 'timecodes_many' : 'timecodes')}</div>
+                            <div>{i18n.t(author.timecode.segment_count > 0 ? 'timecodesCount' : 'timecodes')}</div>
                             <div>{author.timecode.segment_count}</div>
                             <div>{i18n.t('duration')}</div>
                             <div>{secondsToTime(author.timecode.duration)}</div>

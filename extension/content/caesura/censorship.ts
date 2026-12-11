@@ -2,7 +2,8 @@ import { TimecodeAction, TimecodeTag } from "@/enums/timecode";
 import { TimecodeSegment } from "@/types/timecode";
 import { settings } from "@/utils/settings";
 import { playAlertSound } from "@/utils/alert";
-import { log } from "@/utils/log";
+import { secondsToTime } from "@/utils/format";
+import { actionLabel, debug, errorText, segmentParams } from "../debug/store";
 import type { PlayerDriver } from "@/types/player";
 import { ObsConnection, showObsConnectionError } from "./obs";
 
@@ -23,7 +24,7 @@ const segmentActions = (): TimecodeAction[] => [
  * Determines the censorship action based on the provided timecode tag.
  * @returns The action assigned in the settings, or null if the tag is not supported.
  */
-const getActionForTag = (tag: TimecodeTag): TimecodeAction | null => {
+export const getActionForTag = (tag: TimecodeTag): TimecodeAction | null => {
     switch (tag) {
         case TimecodeTag.NUDITY:
             return settings.get("nudity");
@@ -65,10 +66,35 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
     // The active segment for each action
     const activeActions = new Map<TimecodeAction, TimecodeSegment | null>();
     // Censorship turned on by the hotkey, while it is on, the timecodes do not change the same action
-    const manual = { blur: false, hide: false, obsSourceToggle: false };
+    const hotkey = { blur: false, hide: false, obsSourceToggle: false };
     let isHotkeyRunning = false;
 
     const usesObs = (): boolean => segmentActions().includes(TimecodeAction.obsSourceToggle);
+
+    /**
+     * Updates the debug state.
+     */
+    const syncDebugState = () => {
+        const active: Partial<Record<TimecodeAction, number>> = {};
+        activeActions.forEach((segment, action) => {
+            if (segment) active[action] = segment.id;
+        });
+        debug.setState({ censorshipEnabled: isEnabled, segments, activeActions: active, hotkey: { ...hotkey } });
+    };
+
+    /**
+     * Checks that the action was applied to the player.
+     */
+    const verifyAction = (action: TimecodeAction, isCensored: boolean): boolean | null => {
+        switch (action) {
+            case TimecodeAction.blur:
+                return player.isBlurred() === isCensored;
+            case TimecodeAction.hide:
+                return player.isVisible() === !isCensored;
+            default:
+                return null;
+        }
+    };
 
     /**
      * Performs a censorship action for the player depending on the action type.
@@ -76,11 +102,17 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
     const applyAction = async ({ isCensored, time, action, segment }: ActionParams) => {
         switch (action) {
             case TimecodeAction.blur:
-                if (manual.blur) return;
+                if (hotkey.blur) {
+                    debug.info("censorship", "actionHeldByHotkey", { action: actionLabel(action) });
+                    return;
+                }
                 player.setBlur(isCensored, settings.get("blurPower"));
                 break;
             case TimecodeAction.hide:
-                if (manual.hide) return;
+                if (hotkey.hide) {
+                    debug.info("censorship", "actionHeldByHotkey", { action: actionLabel(action) });
+                    return;
+                }
                 player.setVisible(!isCensored);
                 break;
             case TimecodeAction.mute:
@@ -93,10 +125,16 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
                 playAlertSound();
                 break;
             case TimecodeAction.skip:
-                if (isCensored && segment.end_time) player.seek(segment.end_time + 1);
+                if (isCensored && segment.end_time) {
+                    player.seek(segment.end_time + 1);
+                    debug.info("censorship", "skipSeek", { time: secondsToTime(segment.end_time + 1) });
+                }
                 break;
             case TimecodeAction.obsSourceToggle:
-                if (manual.obsSourceToggle) return;
+                if (hotkey.obsSourceToggle) {
+                    debug.info("censorship", "actionHeldByHotkey", { action: actionLabel(action) });
+                    return;
+                }
                 try {
                     await obs.setSources(isCensored);
                 } catch (error) {
@@ -108,20 +146,25 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
                 break;
         }
 
-        log.censorshipAction({ isCensored, time, segment, action });
+        const verified = verifyAction(action, isCensored);
+        const params = { action: actionLabel(action), ...segmentParams(segment), time: secondsToTime(time) };
+        if (verified === false) {
+            debug.error("censorship", isCensored ? "actionStartNotApplied" : "actionEndNotApplied", params);
+        } else {
+            debug.success("censorship", isCensored ? "actionStart" : "actionEnd", params);
+        }
     };
 
     /**
      * Logs a failed OBS action, pauses the movie if the content could not be hidden and shows the connection error dialog.
      */
     const handleObsFailure = (error: unknown, { isCensored, time, action, segment }: ActionParams) => {
-        if (import.meta.env.DEV) console.error(`catch ${action}: `, error);
-        log.censorshipAction({ error: true, isCensored, time, segment, action });
-        if (isCensored) {
-            // Fallback: OBS could not hide the content, so stop the movie
-            applyAction({ isCensored, time, action: TimecodeAction.pause, segment });
-        }
+        // Fallback: OBS could not hide the content, so stop the movie
+        if (isCensored) applyAction({ isCensored, time, action: TimecodeAction.pause, segment });
         showObsConnectionError();
+
+        debug.error("censorship", isCensored ? "actionStartFailed" : "actionEndFailed", { action: actionLabel(action), ...segmentParams(segment), time: secondsToTime(time), error: errorText(error) });
+        if (isCensored) debug.warn("censorship", "obsFallbackPause");
     };
 
     /**
@@ -130,6 +173,16 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
     const start = (newSegments: TimecodeSegment[]) => {
         segments = newSegments;
         isEnabled = true;
+        syncDebugState();
+        debug.success("censorship", "censorshipOn", { count: newSegments.length, buffer: settings.get("timeBuffer") });
+        const skipped = newSegments.filter((segment) => {
+            const action = getActionForTag(segment.tag_id);
+            return action === null || action === TimecodeAction.noAction;
+        });
+        if (skipped.length > 0) {
+            debug.warn("censorship", "segmentsWithoutAction", { count: skipped.length });
+        }
+        if (newSegments.length === 0) debug.warn("censorship", "noSegments");
         if (usesObs()) obs.connect();
     };
 
@@ -143,6 +196,9 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
         activeActions.clear();
         isEnabled = false;
         segments = [];
+        syncDebugState();
+        debug.setState({ timecode: null });
+        debug.info("censorship", "censorshipOff");
         obs.disconnect();
     };
 
@@ -163,6 +219,8 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
             if (action !== null && !nextActions.has(action)) nextActions.set(action, segment);
         }
 
+        const continued: [TimecodeAction, TimecodeSegment][] = [];
+        let isChanged = false;
         for (const action of ALL_ACTIONS) {
             const active = activeActions.get(action) || null;
             const target = nextActions.get(action) || null;
@@ -171,14 +229,24 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
                 // The action begins
                 activeActions.set(action, target);
                 applyAction({ isCensored: true, time, action, segment: target });
+                isChanged = true;
             } else if (active !== null && target === null) {
                 // The action ends
                 applyAction({ isCensored: false, time, action, segment: active });
                 activeActions.set(action, null);
+                isChanged = true;
             } else if (active !== null && target !== null && active.id !== target.id) {
                 // The action continues with another segment (e.g. one skip has ended and another has begun)
                 activeActions.set(action, target);
+                continued.push([action, target]);
+                isChanged = true;
             }
+        }
+
+        if (!isChanged) return;
+        syncDebugState();
+        for (const [action, segment] of continued) {
+            debug.info("censorship", "actionContinues", { action: actionLabel(action), ...segmentParams(segment) });
         }
     };
 
@@ -197,36 +265,46 @@ export const createCensorship = ({ player, obs }: { player: PlayerDriver; obs: O
      * Turns manual censorship on or off by the hotkey, with the action chosen in the settings.
      */
     const toggleManual = async () => {
-        if (isHotkeyRunning) return;
+        if (isHotkeyRunning) {
+            debug.warn("hotkey", "hotkeyBusy");
+            return;
+        }
         isHotkeyRunning = true;
 
-        switch (settings.get("playerContentCensorshipCommand")) {
+        const command = settings.get("playerContentCensorshipCommand");
+        switch (command) {
             case TimecodeAction.blur:
                 // Blur from a timecode is removed by the first press
-                manual.blur = player.isBlurred() ? false : !manual.blur;
-                player.setBlur(manual.blur, settings.get("blurPower"));
+                hotkey.blur = player.isBlurred() ? false : !hotkey.blur;
+                player.setBlur(hotkey.blur, settings.get("blurPower"));
                 break;
             case TimecodeAction.hide:
-                manual.hide = !player.isVisible() ? false : !manual.hide;
-                player.setVisible(!manual.hide);
+                hotkey.hide = !player.isVisible() ? false : !hotkey.hide;
+                player.setVisible(!hotkey.hide);
                 break;
             case TimecodeAction.obsSourceToggle: {
-                const enable = !manual.obsSourceToggle;
+                const enable = !hotkey.obsSourceToggle;
                 try {
                     await obs.setSources(enable);
-                    manual.obsSourceToggle = enable;
+                    hotkey.obsSourceToggle = enable;
                 } catch (error) {
-                    if (import.meta.env.DEV) console.error("Hotkey obs error:", error);
                     player.pause();
-                    manual.obsSourceToggle = false;
+                    hotkey.obsSourceToggle = false;
                     showObsConnectionError();
+                    debug.error("hotkey", "hotkeyObsFailed", { error: errorText(error) });
                 }
                 break;
             }
             default:
+                debug.warn("hotkey", "hotkeyNoAction");
                 break;
         }
 
+        syncDebugState();
+        const isOn = command === TimecodeAction.blur ? hotkey.blur
+            : command === TimecodeAction.hide ? hotkey.hide
+                : command === TimecodeAction.obsSourceToggle ? hotkey.obsSourceToggle : null;
+        if (isOn !== null) debug.info("hotkey", isOn ? "hotkeyOn" : "hotkeyOff", { action: actionLabel(command) });
         isHotkeyRunning = false;
     };
 

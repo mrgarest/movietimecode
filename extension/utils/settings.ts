@@ -76,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timecodesUsedCount: 0,
   movieChecksCount: 0,
   rateDialogShown: false,
+  debugMode: false,
 };
 
 /**

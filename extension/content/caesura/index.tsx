@@ -8,6 +8,9 @@ import { settings } from "@/utils/settings";
 import { createObsConnection } from "./obs";
 import { createCensorship } from "./censorship";
 import { createChatbot } from "./chatbot";
+import { debug } from "../debug/store";
+import { secondsToTime } from "@/utils/format";
+import { initDebugConsole, openDebugConsole } from "../debug/console";
 
 // Settings that turn OBS or the chat bot on and off
 const WATCHED_SETTINGS = [
@@ -29,23 +32,43 @@ const WATCHED_SETTINGS = [
     const hostname = window.location.hostname;
     const site = getSiteDriver(hostname);
     if (!site) {
-        if (import.meta.env.DEV) console.warn(`The website ${hostname} is not supported.`);
+        debug.warn("page", "siteNotSupported", { host: hostname });
         return;
     }
+    debug.setState({ site: hostname });
+    initDebugConsole();
+    debug.info("page", "pageOpened", { host: hostname });
 
     const player = await site.getPlayer();
+    debug.setState({ playerFound: !!player });
     if (!player) {
-        if (import.meta.env.DEV) console.error("Could not find player");
+        debug.error("player", "playerNotFound");
+        openDebugConsole();
         return;
     }
+    debug.success("player", "playerFound");
+    let consoleSeekAt = 0;
+    debug.setSeek((seconds, logged = false) => {
+        if (logged) consoleSeekAt = Date.now();
+        player.seek(seconds);
+    });
 
     const movie = site.getMovie();
-    if (import.meta.env.DEV) console.log("Movie on the page:", movie);
-    if (!movie.originalTitle) return;
+    debug.setState({ movie });
+    debug.info("page", "movieDetected", { title: movie.originalTitle || movie.title || "N/A", year: movie.year ?? "N/A" });
+    if (!movie.originalTitle) {
+        debug.error("page", "movieTitleMissing");
+        openDebugConsole();
+        return;
+    }
 
     // Control bar under the player
     const rootControlBar = document.createElement("div");
-    if (!site.mountControlBar(rootControlBar)) return;
+    if (!site.mountControlBar(rootControlBar)) {
+        debug.error("page", "controlBarMountFailed");
+        openDebugConsole();
+        return;
+    }
 
     // Modules
     let currentTime = 0;
@@ -70,19 +93,29 @@ const WATCHED_SETTINGS = [
 
     // Events of the player
     player.onTime((seconds) => {
+        if (currentTime > 0 && Math.abs(seconds - currentTime) > 5 && Date.now() - consoleSeekAt > 2000) {
+            debug.info("player", "timeJumped", { from: secondsToTime(currentTime), to: secondsToTime(seconds) });
+        }
         currentTime = seconds;
+        debug.setPlayerTime(seconds);
         censorship.handleTime(seconds);
     });
-    player.onPlay(() => chatbot.start());
+    player.onPlay(() => {
+        debug.info("player", "play");
+        chatbot.start();
+    });
+    player.onPause(() => debug.info("player", "pause"));
 
     // Hotkeys, passed on by the background script
     chrome.runtime.onMessage.addListener((message) => {
         if (message.type === "command" && message.command === "censoring-player-content") {
+            debug.info("hotkey", "hotkeyPressed");
             censorship.toggleManual();
         }
     });
 
     settings.onChange([...WATCHED_SETTINGS], (key) => {
+        debug.info("page", "settingChanged", { key });
         // The OBS sources are resolved on connect, so reconnect to pick up the new ones
         if (key === "obsSourceRules") obs.disconnect();
         censorship.syncObs();

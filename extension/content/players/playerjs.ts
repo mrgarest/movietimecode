@@ -27,5 +27,6 @@ export const createPlayerjsPlayer = (player: HTMLIFrameElement): PlayerDriver =>
     ...createPlayerStyles(player),
     onTime: (callback) => onEvent("time", (data) => callback(parseInt(String(data.time ?? "0")))),
     onPlay: (callback) => onEvent("play", () => callback()),
+    onPause: (callback) => onEvent("pause", () => callback()),
   };
 };

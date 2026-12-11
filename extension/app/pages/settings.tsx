@@ -3,6 +3,7 @@ import SettingsCard from '@/app/components/settings-card';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select"
 import { BlurPower, TimecodeAction } from '@/enums/timecode';
 import { Input } from '@/app/components/ui/input';
+import { Switch } from '@/app/components/ui/switch';
 import i18n from '@/lib/i18n';
 import { DEFAULT_SETTINGS, settings } from '@/utils/settings';
 
@@ -17,6 +18,7 @@ export default function SettingsPage() {
     const [useDrugsAlcoholTobacco, setUseDrugsAlcoholTobacco] = useState<TimecodeAction>(DEFAULT_SETTINGS.useDrugsAlcoholTobacco);
     const [prohibitedSymbols, setProhibitedSymbols] = useState<TimecodeAction>(DEFAULT_SETTINGS.prohibitedSymbols);
     const [obsSourcesDisabled, setObsSourcesDisabled] = useState<boolean>(true);
+    const [debugMode, setDebugMode] = useState<boolean>(DEFAULT_SETTINGS.debugMode);
 
     useEffect(() => {
         setTimeBuffer(settings.get("timeBuffer"));
@@ -28,6 +30,7 @@ export default function SettingsPage() {
         setSexualContentWithoutNudity(settings.get("sexualContentWithoutNudity"));
         setUseDrugsAlcoholTobacco(settings.get("useDrugsAlcoholTobacco"));
         setProhibitedSymbols(settings.get("prohibitedSymbols"));
+        setDebugMode(settings.get("debugMode"));
         setObsSourcesDisabled(settings.get("obsClient") === null || (settings.get("obsSourceRules") ?? []).length === 0);
     }, []);
 
@@ -216,6 +219,17 @@ export default function SettingsPage() {
                             </SelectGroup>
                         </SelectContent>
                     </Select>
+                </SettingsCard>
+            </div>
+            <div className="space-y-4">
+                <hr />
+                <SettingsCard
+                    title={i18n.t("debugMode")}
+                    description={i18n.t("debugModeDescription")}>
+                    <Switch
+                        checked={debugMode}
+                        onCheckedChange={settings.sync("debugMode", setDebugMode)}
+                    />
                 </SettingsCard>
             </div>
         </div>

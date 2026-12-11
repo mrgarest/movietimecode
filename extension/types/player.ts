@@ -16,4 +16,5 @@ export interface PlayerDriver {
   isBlurred(): boolean;
   onTime(callback: (seconds: number) => void): () => void;
   onPlay(callback: () => void): () => void;
+  onPause(callback: () => void): () => void;
 }

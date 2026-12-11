@@ -7,6 +7,10 @@ import { secondsToTime } from "@/utils/format";
 import { settings } from "@/utils/settings";
 import { isStreamLive, isTwitchTokenExpires, refreshTwitchToken } from "@/utils/twitch";
 import type { PlayerDriver } from "@/types/player";
+import { ChatbotReason, debug, DebugState } from "../debug/store";
+
+const setStatus = (status: DebugState["chatbot"]["status"], reason: ChatbotReason | null = null) =>
+    debug.setState({ chatbot: { status, reason } });
 
 export interface ChatbotMovie {
     title?: string;
@@ -61,12 +65,15 @@ export const createChatbot = ({ user, movie, player, getTime }: {
             if (!cmd.enabled) return false;
             return cmd.command.startsWith("!") ? message.startsWith(cmd.command) : message.includes(cmd.command);
         });
-        if (!command || !hasAccess(command, msg)) return;
+        if (!command) return;
+        if (!hasAccess(command, msg)) return;
+        debug.info("chatbot", "chatCommand", { user: msg.user.username, command: command.command });
 
         switch (command.action) {
             case ChatbotAction.stop:
                 disconnect();
                 isStopped = true;
+                setStatus("off", "stopped");
                 return;
             case ChatbotAction.play:
                 player.play();
@@ -118,32 +125,41 @@ export const createChatbot = ({ user, movie, player, getTime }: {
      */
     const start = async () => {
         const checkStreamLive: boolean = settings.get("checkStreamLive");
-        if (!settings.get("chatbotEnabled")
-            || isStopped
-            || (checkStreamLive && isStreamLiveNow == false)
-            || isConnected
-            || !user?.twitch?.accessToken
-            || !user?.twitch?.refreshToken
-        ) return;
+        if (!settings.get("chatbotEnabled")) {
+            setStatus("off", "disabled");
+            return;
+        }
+        if (isStopped || isConnected) return;
+        if (checkStreamLive && isStreamLiveNow == false) return;
+        if (!user?.twitch?.accessToken || !user?.twitch?.refreshToken) {
+            setStatus("error", "noTwitch");
+            debug.warn("chatbot", "chatNoTwitch");
+            return;
+        }
+        setStatus("connecting");
 
         if (isTwitchTokenExpires(user)) {
             if (isRefreshingToken) return;
             isRefreshingToken = true;
             const token = await refreshTwitchToken(user);
             if (!token) {
-                if (import.meta.env.DEV) console.error("Failed to refresh token");
+                setTimeout(() => {
+                    isRefreshingToken = false;
+                }, TOKEN_REFRESH_RETRY_MS);
+                setStatus("error", "tokenFailed");
+                debug.error("chatbot", "chatTokenFailed");
                 return;
             }
+            isRefreshingToken = false;
+            debug.info("chatbot", "chatTokenRefreshed");
             user.twitch = token;
-            setTimeout(() => {
-                isRefreshingToken = false;
-            }, TOKEN_REFRESH_RETRY_MS);
         }
 
         if (checkStreamLive) {
             isStreamLiveNow = await isStreamLive(user);
             if (!isStreamLiveNow) {
-                if (import.meta.env.DEV) console.log("Stream not started");
+                setStatus("off", "streamOffline");
+                debug.info("chatbot", "chatStreamOffline");
                 return;
             }
         }
@@ -152,15 +168,25 @@ export const createChatbot = ({ user, movie, player, getTime }: {
             username: user.username,
             accessToken: user.twitch.accessToken!,
         });
-        if (!await client.connect()) return;
+        if (!await client.connect()) {
+            setStatus("error", "connectFailed");
+            debug.error("chatbot", "chatConnectFailed");
+            return;
+        }
         isConnected = true;
+        setStatus("connected");
+        debug.success("chatbot", "chatConnected", { channel: user.username });
 
         client.onMessage(handleMessage);
         client.onClose(() => {
             isConnected = false;
+            if (!isStopped) setStatus("off", "closed");
+            debug.info("chatbot", "chatClosed");
         });
-        client.onError(() => {
+        client.onError((error) => {
             isConnected = false;
+            setStatus("error", "error");
+            debug.error("chatbot", "chatError", undefined, String(error));
         });
     };
 

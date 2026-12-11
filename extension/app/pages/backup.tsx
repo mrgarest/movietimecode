@@ -8,8 +8,14 @@ import { SpinnerFullScreen } from '../components/ui/spinner';
 import { replaceRemovedActions, settings } from '@/utils/settings';
 
 // Fields we do not export/import
-type ExcludedKeys = "installedAt" | "user" | "deviceToken" | "obsClient";
-type ExportableSettings = Omit<Settings, ExcludedKeys>;
+const EXCLUDED_KEYS = ["installedAt", "user", "deviceToken", "obsClient", "debugMode"] as const;
+type ExportableSettings = Omit<Settings, typeof EXCLUDED_KEYS[number]>;
+
+/**
+ * Settings without the excluded fields.
+ */
+const withoutExcluded = (values: Partial<Settings>): Partial<ExportableSettings> =>
+    Object.fromEntries(Object.entries(values).filter(([key]) => !(EXCLUDED_KEYS as readonly string[]).includes(key)));
 
 export default function BackupPage() {
     const [isSpinner, setSpinner] = useState<boolean>(false);
@@ -20,7 +26,7 @@ export default function BackupPage() {
     const handleExport = async () => {
         setSpinner(true);
         try {
-            const { user, deviceToken, obsClient, ...settingsForExport } = await settings.getAll();
+            const settingsForExport = withoutExcluded(await settings.getAll());
 
             const blob = new Blob([JSON.stringify(settingsForExport, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
@@ -51,11 +57,12 @@ export default function BackupPage() {
                 setSpinner(true);
                 try {
                     const text = event.target?.result as string;
-                    const imported = JSON.parse(text) as Partial<ExportableSettings>;
+                    const parsed = JSON.parse(text) as Partial<Settings>;
 
-                    if (typeof imported !== "object" || imported === null) {
+                    if (typeof parsed !== "object" || parsed === null) {
                         throw new Error("Invalid format");
                     }
+                    const imported = withoutExcluded(parsed);
 
                     // TODO(remove-obs-scene-migration): old backups may contain the removed OBS scene switching action
                     await settings.set(replaceRemovedActions(imported));

@@ -103,10 +103,7 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                     </>}
                     {/* "Not needed" is noted per episode, so for a TV series it says nothing about the whole series */}
                     {movieCheck.segments_count !== null && !(movieCheck.type === MovieType.TV && movieCheck.segments_count === 0) && <>
-                        <div>{i18n.t(movieCheck.segments_count !== null && movieCheck.segments_count > 0
-                            ? 'timecodes_many'
-                            : 'timecodes'
-                        )}</div>
+                        <div>{i18n.t(movieCheck.segments_count > 0 ? 'timecodesCount' : 'timecodes')}</div>
                         <div className={cn(movieCheck.segments_count !== 0 && "mt:font-medium")}>{movieCheck.segments_count === 0
                             ? i18n.t('usersNotedThatTheyNotNeeded')
                             : movieCheck.segments_count

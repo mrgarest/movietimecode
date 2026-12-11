@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LucideProps, Search, Settings, BadgePlus, ShieldBan, CopyCheck, Flag } from "lucide-react";
+import { LucideProps, Search, Settings, BadgePlus, ShieldBan, CopyCheck, Flag, Bug } from "lucide-react";
 import { ESearchButtonAction, StatusIndicator } from "@/enums/control-bar";
 import { renderMovieDialog, TimecodeSelect } from "./movie-dialog";
 import { renderQuestionDialog } from "./question-dialog";
@@ -16,6 +16,7 @@ import { TimecodeSegment } from '@/types/timecode';
 import { updateTwitchContentClassification } from '@/utils/twitch';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
+import { toggleDebugConsole, useDebugMode } from '../debug/console';
 
 interface RootProps {
     movie: MovieProps;
@@ -33,6 +34,7 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
     const [isSearchButtonDisabled, setSearchButtonDisabled] = useState<boolean>(false);
     const [contentClassifications, setContentClassifications] = useState<number[]>([]);
     const [statusIndicator, setStatusIndicator] = useState<StatusIndicator>(StatusIndicator.inactive);
+    const isDebugMode = useDebugMode();
 
     const [searchButton, setSearchButton] = useState<{
         action: string
@@ -247,6 +249,15 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
                     onClick={() => goToTab({ to: "/settings" })}>
                     <Settings size={iconSize} />
                 </Button>
+                {isDebugMode && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        data-mt-tooltip={i18n.t("debug")}
+                        onClick={toggleDebugConsole}>
+                        <Bug size={iconSize} />
+                    </Button>
+                )}
             </div>
         </div>
     );

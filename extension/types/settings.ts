@@ -28,6 +28,7 @@ export interface Settings {
   timecodesUsedCount: number;
   movieChecksCount: number;
   rateDialogShown: boolean;
+  debugMode: boolean;
 }
 
 export interface SettingsOBSClient {

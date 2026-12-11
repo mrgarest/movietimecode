@@ -4,6 +4,14 @@ import { OBSBackground } from "@/lib/obs/background";
 import { OBSSourceAction, OBSSourceRule, OBSType, Scene, SceneItem } from "@/types/obs";
 import { SettingsOBSClientNull } from "@/types/settings";
 import { renderQuestionDialog } from "../components/question-dialog";
+import { debug, errorText, ObsErrorKey } from "../debug/store";
+
+// Connection errors
+const OBS_ERRORS: Record<string, ObsErrorKey> = {
+    "Missing connection data": "missingData",
+    "Failed to connect to OBS Client": "connectFailed",
+    "Could not find any of the OBS sources": "noSources",
+};
 
 interface SourceTarget {
     scene: Scene;
@@ -26,9 +34,11 @@ export const createObsConnection = () => {
      * Closes the OBS connection and forgets the client.
      */
     const disconnect = () => {
+        if (client) debug.info("obs", "obsDisconnected");
         client?.disconnect();
         client = null;
         targets = [];
+        debug.setState({ obs: { status: "off", errorKey: null, error: null, targets: [] } });
     };
 
     /**
@@ -41,7 +51,7 @@ export const createObsConnection = () => {
         for (const rule of rules) {
             const scene = scenes.find((s) => s.name === rule.sceneName);
             if (!scene) {
-                if (import.meta.env.DEV) console.warn(`[OBS] scene "${rule.sceneName}" not found`);
+                debug.warn("obs", "obsSceneNotFound", { scene: rule.sceneName });
                 continue;
             }
             if (!itemsByScene.has(scene.id)) {
@@ -49,7 +59,7 @@ export const createObsConnection = () => {
             }
             const item = itemsByScene.get(scene.id)!.find((i) => i.name === rule.sourceName);
             if (!item) {
-                if (import.meta.env.DEV) console.warn(`[OBS] source "${rule.sourceName}" not found in "${rule.sceneName}"`);
+                debug.warn("obs", "obsSourceNotFound", { source: rule.sourceName, scene: rule.sceneName });
                 continue;
             }
             found.push({ scene, item, action: rule.action });
@@ -64,6 +74,8 @@ export const createObsConnection = () => {
 
         disconnect();
         const obs = new OBSBackground();
+        debug.setState({ obs: { status: "connecting", errorKey: null, error: null, targets: [] } });
+        debug.info("obs", "obsConnecting", { client: obsClientSettings?.type ?? "N/A" });
 
         try {
             if (!obsClientSettings?.type
@@ -77,6 +89,8 @@ export const createObsConnection = () => {
                 throw new Error("Failed to connect to OBS Client");
             }
 
+            debug.info("obs", "obsSocketConnected");
+
             const scenes = await obs.getScene();
             const sourceTargets = await resolveTargets(obs, scenes, rules);
             if (sourceTargets.length === 0) {
@@ -86,18 +100,25 @@ export const createObsConnection = () => {
             // Connection lost (OBS closed, network error): forget the client so the next censorship action reconnects instead of failing.
             const dropClient = () => {
                 if (client !== obs) return;
-                if (import.meta.env.DEV) console.warn("[OBS] connection lost");
+                debug.error("obs", "obsConnectionLost");
                 disconnect();
+                debug.setState({ obs: { status: "error", errorKey: "lost", error: "connection lost", targets: [] } });
             };
             obs.onClose(dropClient);
             obs.onError(dropClient);
 
             client = obs;
             targets = sourceTargets;
+            const names = sourceTargets.map(({ scene, item }) => `${scene.name} > ${item.name}`);
+            debug.setState({ obs: { status: "connected", errorKey: null, error: null, targets: names } });
+            debug.success("obs", "obsConnected", { found: sourceTargets.length, total: rules.length });
             return true;
         } catch (e) {
             obs.disconnect();
-            if (import.meta.env.DEV) console.error(e);
+            const error = errorText(e);
+            const errorKey = OBS_ERRORS[error] ?? "other";
+            debug.setState({ obs: { status: "error", errorKey, error, targets: [] } });
+            debug.error("obs", "obsConnectFailed", { reason: i18n.t(`debugConsole.obsError.${errorKey}`) }, error);
             return false;
         }
     };
@@ -134,8 +155,11 @@ export const createObsConnection = () => {
             return await fn(client);
         } catch (error) {
             // A timeout means OBS got the request but answered too slowly; only retry lost connections.
-            if (error instanceof Error && /timed out/.test(error.message)) throw error;
-            if (import.meta.env.DEV) console.warn("[OBS] request failed, reconnecting", error);
+            if (error instanceof Error && /timed out/.test(error.message)) {
+                debug.error("obs", "obsTimeout", undefined, errorText(error));
+                throw error;
+            }
+            debug.warn("obs", "obsReconnecting", undefined, errorText(error));
 
             disconnect();
             await connect(false);
@@ -155,7 +179,11 @@ export const createObsConnection = () => {
             const results = await Promise.all(targets.map(({ scene, item, action }) =>
                 obs.setSceneItemEnabled(scene, item, action === OBSSourceAction.show ? isCensored : !isCensored)
             ));
-            if (results.includes(false)) throw new Error("Failed to toggle some OBS sources");
+            if (results.includes(false)) {
+                const failed = targets.filter((_, i) => !results[i]).map(({ scene, item }) => `${scene.name} > ${item.name}`);
+                debug.error("obs", "obsToggleFailed", { sources: failed.join(", ") });
+                throw new Error("Failed to toggle some OBS sources");
+            }
         });
 
     return {
