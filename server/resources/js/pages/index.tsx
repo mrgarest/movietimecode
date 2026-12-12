@@ -11,6 +11,7 @@ import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, router } from '@inertiajs/react'
 import { MetaTag } from "@/components/MetaTag";
+import { supportedSitesText } from "@/utils/sites";
 import { useState } from "react";
 import { SpinnerFullScreen } from "@/components/ui/spinner";
 import { event } from "@/utils/event";
@@ -89,6 +90,13 @@ export default function HomePage({ latestChecked, latestTimecodes }: Props) {
             content: [
                 { type: "text", value: t('faqItems.whyIsThisExtensionNeeded.content.0') },
                 { type: "text", value: t('faqItems.whyIsThisExtensionNeeded.content.1') }
+            ]
+        },
+        {
+            value: "where-does-the-extension-work",
+            title: t('faqItems.whereDoesExtensionWork.title'),
+            content: [
+                { type: "text", value: t('faqItems.whereDoesExtensionWork.content', { sites: supportedSitesText() }) }
             ]
         },
         {

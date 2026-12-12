@@ -1,6 +1,7 @@
 import { MetaTag } from "@/components/MetaTag";
 import { CalendarDays } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { SUPPORTED_SITES } from "@/utils/sites";
 
 export default function PrivacyPage() {
     const { t } = useTranslation();
@@ -87,8 +88,7 @@ export default function PrivacyPage() {
                     <p>Розширення Movie Timecode має доступ лише до тих вебсайтів, які перераховані в його маніфесті:</p>
                     <ul>
                         <li>Movie Timecode.</li>
-                        <li>uakino.best.</li>
-                        <li>uaserials.com.</li>
+                        {SUPPORTED_SITES.map((site) => <li key={site}>{site}.</li>)}
                     </ul>
                     <p>Це обмеження гарантує, що розширення не отримує доступ до інших вебсайтів, забезпечуючи безпеку та належну роботу для користувачів.</p>
                     <p>Окрім цього, якщо увімкнена функція чат-бота, розширення може підключатися до вашого Twitch-чату через Twitch API. Це дозволяє надсилати повідомлення від вашого імені та читати повідомлення з чату, щоб забезпечити роботу чат-бота.</p>

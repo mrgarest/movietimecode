@@ -4,6 +4,7 @@ import { FaqSection } from "@/types/faq";
 import { useEffect, useState } from "react";
 import AccordionFaqContent from "@/components/AccordionFaqContent";
 import { MetaTag } from "@/components/MetaTag";
+import { supportedSitesText } from "@/utils/sites";
 
 export default function FaqPage() {
     const [openItem, setOpenItem] = useState<string | undefined>(undefined);
@@ -27,6 +28,13 @@ export default function FaqPage() {
                     content: [
                         { type: "text", value: t('faqItems.whyIsThisExtensionNeeded.content.0') },
                         { type: "text", value: t('faqItems.whyIsThisExtensionNeeded.content.1') }
+                    ]
+                },
+                {
+                    value: "where-does-the-extension-work",
+                    title: t('faqItems.whereDoesExtensionWork.title'),
+                    content: [
+                        { type: "text", value: t('faqItems.whereDoesExtensionWork.content', { sites: supportedSitesText() }) }
                     ]
                 },
                 {
