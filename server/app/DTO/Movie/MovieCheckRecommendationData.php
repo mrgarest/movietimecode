@@ -2,6 +2,7 @@
 
 namespace App\DTO\Movie;
 
+use App\Enums\MovieRecommendation;
 use Illuminate\Support\Facades\Lang;
 
 class MovieCheckRecommendationData
@@ -10,6 +11,14 @@ class MovieCheckRecommendationData
         public string $color,
         public string $message,
     ) {}
+
+    /**
+     * Risk level: 0 no risk (green), 1 risky (yellow), 2 high risk (red).
+     */
+    public function riskLevel(): int
+    {
+        return MovieRecommendation::from($this->color)->level();
+    }
 
     /**
      * @param bool $isTv The text for TV series is used if there is one (key with the "Tv" suffix)

@@ -10,4 +10,9 @@ class MovieSanctionCacheKey
     {
         return self::ROT . 'count.' . $id;
     }
+
+    public static function collectionMovies(int $collectionId): string
+    {
+        return self::ROT . 'collection_movies.' . $collectionId;
+    }
 }

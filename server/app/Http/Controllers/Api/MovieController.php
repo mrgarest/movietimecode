@@ -201,6 +201,7 @@ class MovieController extends Controller
 
         // Get the count of sanctions
         $sanctionCount = $sanctionService->getCount($movie->id);
+        $collectionSanctioned = $sanctionService->hasCollectionSanctions($movie);
 
         // Maximum count of added segments
         $segmentsCount = $timecodeService->getMaxSegmentsCount($movie->id);
@@ -218,7 +219,8 @@ class MovieController extends Controller
             movie: $movie,
             productions: $productions,
             distributors: $distributors,
-            sanctionCount: $sanctionCount
+            sanctionCount: $sanctionCount,
+            collectionSanctioned: $collectionSanctioned
         );
 
         // Starts updating data if it is missing or outdated
@@ -229,6 +231,7 @@ class MovieController extends Controller
             'productions' => $productions,
             'distributors' => $distributors,
             'sanctionCount' => $sanctionCount,
+            'collectionSanctioned' => $collectionSanctioned,
             'segmentsCount' => $segmentsCount,
             'contentRatings' => $contentRatings,
             'recommendation' => $recommendation
@@ -264,6 +267,7 @@ class MovieController extends Controller
 
         // Get the count of sanctions
         $sanctionCount = $sanctionService->getCount($movie->id);
+        $collectionSanctioned = $sanctionService->hasCollectionSanctions($movie);
 
         // Get companies for the movie
         $companies = $companyService->getForMovie($movie);
@@ -278,7 +282,8 @@ class MovieController extends Controller
             movie: $movie,
             productions: $productions,
             distributors: $distributors,
-            sanctionCount: $sanctionCount
+            sanctionCount: $sanctionCount,
+            collectionSanctioned: $collectionSanctioned
         );
 
         // Starts updating data if it is missing or outdated
@@ -291,6 +296,7 @@ class MovieController extends Controller
             'productions' => $productions,
             'distributors' => $distributors,
             'sanctionCount' => $sanctionCount,
+            'collectionSanctioned' => $collectionSanctioned,
             'contentRatings' => $contentRatings,
             'recommendation' => $recommendation
         ]);
@@ -306,6 +312,8 @@ class MovieController extends Controller
         $validated = $request->validate([
             'page' => 'nullable|integer|min:1',
             'genre' => 'nullable|string|max:700',
+            'risk' => 'nullable|string|max:20',
+            // Old links with colors instead of risk levels
             'recommendation' => 'nullable|string|max:20',
             'year_from' => $yearRule,
             'year_to' => $yearRule,

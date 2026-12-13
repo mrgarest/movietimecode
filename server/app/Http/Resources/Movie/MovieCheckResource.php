@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Movie;
 
+use App\DTO\Movie\MovieCheckRecommendationData;
 use App\Helpers\MovieHelper;
 use App\Http\Resources\SuccessResource;
 use Illuminate\Http\Request;
@@ -32,10 +33,9 @@ class MovieCheckResource extends SuccessResource
             'distributors' => $this->formatCompanies($this->resource['distributors']),
             'segments_count' => $this->resource['segmentsCount'],
             'sanction_count' => $this->resource['sanctionCount'],
-            'recommendation' => $this->when($recommendation, [
-                'color' => $recommendation->color,
-                'message' => $recommendation->message
-            ]),
+            // Another movie of the series has bans/strikes
+            'collection_sanctioned' => $this->resource['collectionSanctioned'] ?? false,
+            'recommendation' => $this->when($recommendation, fn() => $this->formatRecommendation($request, $recommendation)),
             'imdb' => $movie->imdb_id != null ? [
                 'id' => $movie->imdb_id,
                 'content_ratings' => $this->formatContentRatings(),
@@ -44,6 +44,22 @@ class MovieCheckResource extends SuccessResource
                 'is_nude' => $movie->aznude_is_nude,
                 'url' => "https://www.aznude.com/view/movie/{$movie->aznude_slug[0]}/{$movie->aznude_slug}.html",
             ] : null,
+        ];
+    }
+
+    private function formatRecommendation(Request $request, MovieCheckRecommendationData $recommendation): array
+    {
+        // API v2 (old versions of the extension): only the color
+        if ($request->is('api/v2/*')) return [
+            'color' => $recommendation->color,
+            'message' => $recommendation->message,
+        ];
+
+        return [
+            'risk_level' => $recommendation->riskLevel(),
+            'message' => $recommendation->message,
+            // TODO(remove-recommendation-color): for extension versions that read the color instead of risk_level
+            'color' => $recommendation->color,
         ];
     }
 

@@ -13,11 +13,11 @@ class MovieListFilterData
 {
     /**
      * @param string[] $genres Genre slugs, the movie must have all of them
-     * @param MovieRecommendation[] $recommendations The movie must have one of them
+     * @param int[] $risks Risk levels (MovieRecommendation::level()), the movie must have one of them
      */
     public function __construct(
         public array $genres = [],
-        public array $recommendations = [],
+        public array $risks = [],
         public ?int $yearFrom = null,
         public ?int $yearTo = null,
         public ?float $rating = null,
@@ -27,11 +27,7 @@ class MovieListFilterData
     ) {
         $this->genres = collect($genres)->unique()->sort()->values()->all();
 
-        $this->recommendations = collect($recommendations)
-            ->unique(fn(MovieRecommendation $r) => $r->value)
-            ->sortBy(fn(MovieRecommendation $r) => $r->value)
-            ->values()
-            ->all();
+        $this->risks = collect($risks)->map(fn($risk) => (int) $risk)->unique()->sort()->values()->all();
 
         // The range is given in the wrong order
         if ($this->yearFrom !== null && $this->yearTo !== null && $this->yearFrom > $this->yearTo) {
@@ -46,10 +42,7 @@ class MovieListFilterData
     {
         return new self(
             genres: self::parseList($query['genre'] ?? null, config('movie.list_filters.max_genres')),
-            recommendations: collect(self::parseList($query['recommendation'] ?? null, 3))
-                ->map(fn(string $value) => MovieRecommendation::tryFrom($value))
-                ->filter()
-                ->all(),
+            risks: self::parseRisks($query),
             yearFrom: self::parseYear($query['year_from'] ?? null),
             yearTo: self::parseYear($query['year_to'] ?? null),
             rating: self::parseFloat($query['rating'] ?? null, 0, 10),
@@ -72,7 +65,7 @@ class MovieListFilterData
     {
         return [
             'genres' => $this->genres,
-            'recommendations' => array_map(fn(MovieRecommendation $r) => $r->value, $this->recommendations),
+            'risks' => $this->risks,
             'year_from' => $this->yearFrom,
             'year_to' => $this->yearTo,
             'rating' => $this->rating,
@@ -96,6 +89,29 @@ class MovieListFilterData
             ->unique()
             ->take($limit)
             ->values()
+            ->all();
+    }
+
+    /**
+     * Risk levels from "risk=0,2". Old links with colors ("recommendation=green,red") are still understood.
+     *
+     * @return int[]
+     */
+    private static function parseRisks(array $query): array
+    {
+        $levels = array_map(fn(MovieRecommendation $r) => $r->level(), MovieRecommendation::cases());
+
+        if (isset($query['risk'])) {
+            return collect(self::parseList($query['risk'], count($levels)))
+                ->map(fn(string $value) => filter_var($value, FILTER_VALIDATE_INT))
+                ->filter(fn($value) => in_array($value, $levels, true))
+                ->all();
+        }
+
+        return collect(self::parseList($query['recommendation'] ?? null, count($levels)))
+            ->map(fn(string $value) => MovieRecommendation::tryFrom($value)?->level())
+            // Level 0 is valid, only unknown colors (null) are dropped
+            ->filter(fn($value) => $value !== null)
             ->all();
     }
 

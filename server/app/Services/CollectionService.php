@@ -107,10 +107,7 @@ class CollectionService
         $details = $this->tmdbClient->collectionDetails($collection->tmdb_id);
         if ($details === null) throw new RuntimeException("TMDB did not answer for the collection {$collection->tmdb_id}");
 
-        // Only released or announced movies with a date: without it the import of a movie is refused
-        $parts = collect($details['parts'] ?? [])
-            ->filter(fn(array $part) => !empty($part['id']) && !empty($part['release_date']))
-            ->sortBy('release_date');
+        $parts = collect($details['parts'] ?? [])->filter(fn(array $part) => !empty($part['id']));
 
         $existing = Movie::tmdbIds($parts->pluck('id')->all(), MovieType::MOVIE)->pluck('tmdb_id')->all();
 
@@ -120,8 +117,15 @@ class CollectionService
             ->toBase()
             ->update(['collection_id' => $collection->id]);
 
+        // Only movies that are already released: unreleased ones are picked up by a later check
+        $today = Carbon::today()->toDateString();
+        $toImport = $parts
+            ->filter(fn(array $part) => !empty($part['release_date']) && $part['release_date'] <= $today)
+            ->reject(fn(array $part) => in_array($part['id'], $existing))
+            ->sortBy('release_date');
+
         $delay = 0;
-        foreach ($parts->reject(fn(array $part) => in_array($part['id'], $existing)) as $part) {
+        foreach ($toImport as $part) {
             $delay += self::IMPORT_INTERVAL + mt_rand(0, self::IMPORT_INTERVAL_JITTER);
             ImportMovieFromTmdb::dispatch((int) $part['id'])->delay(Carbon::now()->addSeconds($delay));
         }

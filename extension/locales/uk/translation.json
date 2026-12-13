@@ -242,6 +242,7 @@
     "imdbContentRating": "Рейтинг контенту IMDb",
     "recommendation": "Рекомендація",
     "sanctionCount": "Бани/страйки",
+    "collectionSanctioned": "Були в іншому фільмі цієї серії",
     "site": "Сайт",
     "legalAgeAlert": {
         "title": "Ви вже досягли повноліття?",

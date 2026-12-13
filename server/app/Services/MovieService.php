@@ -12,7 +12,6 @@ use App\DTO\Movie\MovieSearchData;
 use App\DTO\Movie\MovieCheckRecommendationData;
 use App\Enums\EventType;
 use App\Enums\MovieCompanyRole;
-use App\Enums\MovieRecommendation;
 use App\Enums\MovieSort;
 use App\Enums\MovieType;
 use App\Enums\RefreshMovieDataType;
@@ -376,7 +375,8 @@ class MovieService
         // TV series data is brought to the form of movie data
         $movieDetails = $tmdbClient->details($type, $tmdbId);
         if ($isTv && $movieDetails) $movieDetails = $this->tvDetailsAsMovie($movieDetails);
-        if (empty($movieDetails['release_date'])) throw ApiException::notFound();
+        // Movies and TV series that are not released yet are not imported
+        if (empty($movieDetails['release_date']) || Carbon::parse($movieDetails['release_date'])->isFuture()) throw ApiException::notFound();
 
         $movieTranslations = $tmdbClient->translations($type, $tmdbId);
         if (!$movieDetails || !$movieTranslations) return null;
@@ -654,11 +654,13 @@ class MovieService
 
     /**
      * Returns text with a recommendation to watch the movie.
-     * 
+     *
      * @param Movie $movie
      * @param Collection $productions
      * @param Collection $distributors
-     * @param string $langCode
+     * @param int $sanctionCount approved sanctions of the movie
+     * @param string|null $langCode
+     * @param bool $collectionSanctioned whether another movie of its series has sanctions
      * @return MovieCheckRecommendationData
      */
     public function checkRecommendation(
@@ -666,73 +668,49 @@ class MovieService
         Collection $productions,
         Collection $distributors,
         int $sanctionCount,
-        ?string $langCode = null
+        ?string $langCode = null,
+        bool $collectionSanctioned = false
     ): MovieCheckRecommendationData {
         $langCode ??= Language::default();
 
-        // Checking the age of a movie
+        // A new movie makes the risk higher: red with the "Year" text, otherwise yellow
         $isNew = MovieHelper::isNew($movie->newnessDate());
+        $byNewness = fn(string $key) => $isNew ? ['red', $key . 'Year'] : ['yellow', $key];
 
-        // Productions hazard
-        if ($productions->isEmpty()) return MovieCheckRecommendationData::fromLang(
-            color: 'red',
-            key: $isNew ? 'NoProductionYear' : 'NoProduction',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+        // The verdict by the movie itself: [color, key]
+        [$color, $key] = (function () use ($byNewness, $isNew, $productions, $distributors) {
+            // Productions hazard
+            if ($productions->isEmpty()) return ['red', $isNew ? 'NoProductionYear' : 'NoProduction'];
+            if ($productions->contains('hazardLevel', MovieCompanData::HAZARD_HIGH)) return ['red', $isNew ? 'ProductionYear' : 'Production'];
 
-        $prodHazardHigh = $productions->contains('hazardLevel', MovieCompanData::HAZARD_HIGH);
-        if ($prodHazardHigh) return MovieCheckRecommendationData::fromLang(
-            color: 'red',
-            key: $isNew ? 'ProductionYear' : 'Production',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+            // Distributors hazard
+            if ($distributors->isEmpty()) return $byNewness('NoDistributor');
+            if (($distributors->max('hazardLevel') ?? 0) > 0) return $byNewness('Distributor');
 
-        // Checking for sanctions (bans and strikes)
-        if ($sanctionCount > 0) return MovieCheckRecommendationData::fromLang(
-            color: 'red',
-            key: 'Sanction',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+            // Productions with moderate hazard
+            if ($productions->contains('hazardLevel', MovieCompanData::HAZARD_MODERATE)) return $byNewness('ProductionModerate');
 
-        // Distributors hazard
-        if ($distributors->isEmpty()) return MovieCheckRecommendationData::fromLang(
-            color: $isNew ? 'red' : 'yellow',
-            key: $isNew ? 'NoDistributorYear' : 'NoDistributor',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+            if ($isNew) return ['yellow', 'Year'];
 
-        $distHazard = $distributors->max('hazardLevel') ?? 0;
-        if ($distHazard > 0) return MovieCheckRecommendationData::fromLang(
-            color: $isNew ? 'red' : 'yellow',
-            key: $isNew ? 'DistributorYear' : 'Distributor',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+            return ['green', 'Safe'];
+        })();
 
-        // Productions with moderate hazard (together with a new movie it is red)
-        $prodHazardModerate = $productions->contains('hazardLevel', MovieCompanData::HAZARD_MODERATE);
-        if ($prodHazardModerate) return MovieCheckRecommendationData::fromLang(
-            color: $isNew ? 'red' : 'yellow',
-            key: $isNew ? 'ProductionModerateYear' : 'ProductionModerate',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+        // Sanctions (bans and strikes) of the movie itself: always red, the text also names the hazardous companies
+        if ($sanctionCount > 0) {
+            $productionRisk = $productions->contains(fn(MovieCompanData $company) => $company->hazardLevel > 0);
+            $distributorRisk = ($distributors->max('hazardLevel') ?? 0) > 0;
 
-        // Year
-        if ($isNew) return MovieCheckRecommendationData::fromLang(
-            color: 'yellow',
-            key: 'Year',
-            langCode: $langCode,
-            isTv: $movie->isTv()
-        );
+            [$color, $key] = ['red', 'Sanction' . ($productionRisk ? 'Production' : '') . ($distributorRisk ? 'Distributor' : '')];
+        }
+        // Sanctions on another movie of the series: together with any other risk it is red, alone it is a warning
+        elseif ($collectionSanctioned && $color !== 'red') [$color, $key] = match ($key) {
+            'Safe' => ['yellow', 'CollectionSanction'],
+            default => ['red', 'CollectionSanction' . $key],
+        };
 
         return MovieCheckRecommendationData::fromLang(
-            color: 'green',
-            key: 'Safe',
+            color: $color,
+            key: $key,
             langCode: $langCode,
             isTv: $movie->isTv()
         );
@@ -955,12 +933,32 @@ class MovieService
                 MovieSort::RELEASE_ASC => $query->orderBy('release_date')->orderByDesc('latest_timecode_at'),
             };
 
+            $query->orderByDesc('id');
+
+            $withTranslations = [
+                'translations' => fn($q) => $q->whereIn('lang_code', Language::withFallback($langCode)),
+                'originalTranslation',
+            ];
+
+            // The risk is not stored: the recommendation of every movie of the list is calculated, then the page is cut
+            if (!empty($filters->risks)) {
+                $ids = $this->filterIdsByRisk($query->get(), $filters->risks);
+                $pageIds = array_slice($ids, ($page - 1) * $limit, $limit);
+
+                $movies = Movie::whereIn('id', $pageIds)->with($withTranslations)->get()
+                    ->sortBy(fn(Movie $movie) => array_search($movie->id, $pageIds))
+                    ->values();
+
+                return [
+                    'total' => count($ids),
+                    'current_page' => $page,
+                    'last_page' => max(1, (int) ceil(count($ids) / $limit)),
+                    'items' => $movies->map(fn(Movie $movie) => $this->toCardData($movie, $langCode)->toArray())->all()
+                ];
+            }
+
             $paginator = $query
-                ->orderByDesc('id')
-                ->with([
-                    'translations' => fn($q) => $q->whereIn('lang_code', Language::withFallback($langCode)),
-                    'originalTranslation',
-                ])
+                ->with($withTranslations)
                 ->paginate($limit, ['*'], 'page', $page);
 
             return [
@@ -997,111 +995,50 @@ class MovieService
         if ($filters->yearTo !== null) $query->where('release_date', '<=', Carbon::create($filters->yearTo)->endOfYear());
         if ($filters->rating !== null) $query->where('rating_imdb', '>=', $filters->rating);
 
-        // The movie must have one of the recommendations
-        if (!empty($filters->recommendations)) {
-            $query->where(function (Builder $q) use ($filters) {
-                foreach ($filters->recommendations as $recommendation) {
-                    $q->orWhere(fn(Builder $q) => $this->whereRecommendation($q, $recommendation));
-                }
-            });
-        }
     }
 
     /**
-     * SQL version of checkRecommendation(), the conditions must match it.
+     * IDs of the movies whose recommendation has one of the risk levels, in the order of the movies.
+     * The recommendation is calculated by checkRecommendation(), the data for it is loaded for all movies at once.
+     *
+     * @param Collection<int, Movie> $movies
+     * @param int[] $risks
+     * @return int[]
      */
-    private function whereRecommendation(Builder $query, MovieRecommendation $recommendation): void
+    private function filterIdsByRisk(Collection $movies, array $risks): array
     {
-        $newSince = MovieHelper::newSince();
+        $movies->load('companies.company')->loadCount([
+            'sanctions as approved_sanctions_count' => fn($q) => $q->whereNotNull('approved_at'),
+        ]);
 
-        // For TV series, the date of the last episode
-        $newnessDate = DB::raw("CASE WHEN movies.type = 'tv' AND movies.end_date IS NULL THEN CURRENT_DATE ELSE COALESCE(movies.end_date, movies.release_date) END");
+        // Movies with approved sanctions in the series of the movies: collection_id => movie IDs
+        $collectionIds = $movies->pluck('collection_id')->filter()->unique()->values();
+        $sanctionedByCollection = $collectionIds->isEmpty() ? collect() : DB::table('movie_sanctions')
+            ->join('movies', 'movies.id', '=', 'movie_sanctions.movie_id')
+            ->whereNotNull('movie_sanctions.approved_at')
+            ->whereIn('movies.collection_id', $collectionIds)
+            ->distinct()
+            ->get(['movies.collection_id', 'movie_sanctions.movie_id'])
+            ->groupBy('collection_id')
+            ->map(fn($rows) => $rows->pluck('movie_id')->map(fn($id) => (int) $id));
 
-        $production = fn(Builder $q) => $q->where('role_id', MovieCompanyRole::PRODUCTION->value);
-        $highHazardProduction = fn(Builder $q) => $this->whereHazardCompany($production($q), MovieCompanData::HAZARD_HIGH);
-        $moderateHazardProduction = fn(Builder $q) => $this->whereHazardCompany($production($q), MovieCompanData::HAZARD_MODERATE);
-        $distributor = fn(Builder $q) => $q->where('role_id', MovieCompanyRole::DISTRIBUTOR->value);
-        $hazardDistributor = fn(Builder $q) => $this->whereHazardCompany($distributor($q));
-        $sanction = fn(Builder $q) => $this->whereBlockingSanction($q);
+        return $movies
+            ->filter(function (Movie $movie) use ($risks, $sanctionedByCollection) {
+                $companies = $movie->companies->map(fn(MovieCompany $company) => MovieCompanData::fromModel($company));
+                $collectionSanctioned = $movie->collection_id !== null
+                    && ($sanctionedByCollection->get($movie->collection_id) ?? collect())->contains(fn(int $id) => $id !== $movie->id);
 
-        // Productions are known and without high hazard, no bans/strikes
-        $baseSafe = fn(Builder $q) => $q
-            ->whereHas('companies', $production)
-            ->whereDoesntHave('companies', $highHazardProduction)
-            ->whereDoesntHave('sanctions', $sanction);
+                $recommendation = $this->checkRecommendation(
+                    movie: $movie,
+                    productions: $companies->where('role', MovieCompanyRole::PRODUCTION)->values(),
+                    distributors: $companies->where('role', MovieCompanyRole::DISTRIBUTOR)->values(),
+                    sanctionCount: (int) $movie->approved_sanctions_count,
+                    collectionSanctioned: $collectionSanctioned
+                );
 
-        $distributorSafe = fn(Builder $q) => $q
-            ->whereHas('companies', $distributor)
-            ->whereDoesntHave('companies', $hazardDistributor);
-
-        $distributorUnsafe = fn(Builder $q) => $q->where(fn(Builder $q) => $q
-            ->whereDoesntHave('companies', $distributor)
-            ->orWhereHas('companies', $hazardDistributor));
-
-        match ($recommendation) {
-            MovieRecommendation::GREEN => $baseSafe($query)
-                ->where($newnessDate, '<=', $newSince)
-                ->whereDoesntHave('companies', $moderateHazardProduction)
-                ->where(fn(Builder $q) => $distributorSafe($q)),
-
-            // Old with unsafe distributors, or safe distributors and (new or old with moderate hazard production)
-            MovieRecommendation::YELLOW => $baseSafe($query)->where(fn(Builder $q) => $q
-                ->where(fn(Builder $q) => $distributorUnsafe($q->where($newnessDate, '<=', $newSince)))
-                ->orWhere(fn(Builder $q) => $distributorSafe($q)->where(fn(Builder $q) => $q
-                    ->where(fn(Builder $q) => $q
-                        ->where($newnessDate, '>', $newSince)
-                        ->whereDoesntHave('companies', $moderateHazardProduction))
-                    ->orWhere(fn(Builder $q) => $q
-                        ->where($newnessDate, '<=', $newSince)
-                        ->whereHas('companies', $moderateHazardProduction))))),
-
-            MovieRecommendation::RED => $query->where(fn(Builder $q) => $q
-                ->whereDoesntHave('companies', $production)
-                ->orWhereHas('companies', $highHazardProduction)
-                ->orWhereHas('sanctions', $sanction)
-                ->orWhere(fn(Builder $q) => $distributorUnsafe($q->where($newnessDate, '>', $newSince)))
-                ->orWhere(fn(Builder $q) => $q
-                    ->where($newnessDate, '>', $newSince)
-                    ->whereHas('companies', $moderateHazardProduction))),
-        };
-    }
-
-    /**
-     * Movie companies with the hazard level (any hazard if null),
-     * the same as MovieCompanData::getHazardLevel().
-     */
-    private function whereHazardCompany(Builder $query, ?int $level = null): Builder
-    {
-        $matchAny = fn(Builder $q, array $keywords) => $q->where(function (Builder $q) use ($keywords) {
-            foreach ($keywords as $keyword) {
-                $q->orWhereRaw('LOWER(name) LIKE ?', ['%' . $keyword . '%']);
-            }
-        });
-
-        return $query->whereHas('company', function (Builder $q) use ($level, $matchAny) {
-            if ($level === null) {
-                $matchAny($q, MovieCompanData::hazardKeywords());
-                return;
-            }
-
-            // Keywords of the level, but not of the levels checked before it
-            $before = [];
-            $keywordsByLevel = MovieCompanData::hazardKeywordsByLevel();
-            foreach ($keywordsByLevel as $itemLevel => $keywords) {
-                if ($itemLevel === $level) break;
-                $before = array_merge($before, $keywords);
-            }
-
-            $matchAny($q, $keywordsByLevel[$level] ?? []);
-            if (!empty($before)) $q->whereNot(fn(Builder $q) => $matchAny($q, $before));
-        });
-    }
-
-    /**
-     * Approved sanctions (the same as MovieSanctionService::getCount()).
-     */
-    private function whereBlockingSanction(Builder $query): Builder
-    {
-        return $query->whereNotNull('approved_at');
+                return in_array($recommendation->riskLevel(), $risks, true);
+            })
+            ->pluck('id')
+            ->all();
     }
 }

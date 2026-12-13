@@ -48,8 +48,9 @@ export interface MovieDetailResponse extends ServerResponse {
     distributors: MovieCheckCompany[] | null;
     genres: MovieGenre[] | null;
     sanction_count: number | null;
+    collection_sanctioned: boolean;
     recommendation: {
-        color: string;
+        risk_level: MovieRiskLevel;
         message: string;
     } | null;
     imdb: {
@@ -74,7 +75,10 @@ export interface MovieGenre {
     name: string;
 }
 
-export type MovieRecommendationColor = 'green' | 'yellow' | 'red';
+/**
+ * Risk level of the recommendation: 0 green, 1 yellow, 2 red (MovieRecommendation::level() on the server).
+ */
+export type MovieRiskLevel = 0 | 1 | 2;
 
 /**
  * Allowed release years in the filters (config movie.list_filters on the server).
@@ -91,7 +95,7 @@ export type MovieListSort = 'added' | 'release_desc' | 'release_asc';
  */
 export interface MovieListFilters {
     genres: string[];
-    recommendations: MovieRecommendationColor[];
+    risks: MovieRiskLevel[];
     year_from: number | null;
     year_to: number | null;
     rating: number | null;

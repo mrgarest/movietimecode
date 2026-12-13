@@ -40,10 +40,12 @@ class MovieDetailResource extends SuccessResource
             'distributors' => $this->formatCompanies($this->resource['distributors']),
             'genres' => $this->formatGenres(),
             'sanction_count' => $this->resource['sanctionCount'],
-            'recommendation' => $this->when($recommendation, [
-                'color' => $recommendation->color,
-                'message' => $recommendation->message
-            ]),
+            // Another movie of the series has bans/strikes
+            'collection_sanctioned' => $this->resource['collectionSanctioned'] ?? false,
+            'recommendation' => $this->when($recommendation, fn() => $request->is('api/v2/*')
+                // API v2 (old versions of the extension): only the color
+                ? ['color' => $recommendation->color, 'message' => $recommendation->message]
+                : ['risk_level' => $recommendation->riskLevel(), 'message' => $recommendation->message]),
             'imdb' => $movie->imdb_id != null ? [
                 'id' => $movie->imdb_id,
                 'content_ratings' => $this->formatContentRatings(),

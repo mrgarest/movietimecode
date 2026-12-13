@@ -48,6 +48,7 @@ class MovieController extends Controller
 
         // Get the count of sanctions
         $sanctionCount = $sanctionService->getCount($movie->id);
+        $collectionSanctioned = $sanctionService->hasCollectionSanctions($movie);
 
         // Get companies for the movie
         $companies = $companyService->getForMovie($movie);
@@ -69,7 +70,8 @@ class MovieController extends Controller
             movie: $movie,
             productions: $productions,
             distributors: $distributors,
-            sanctionCount: $sanctionCount
+            sanctionCount: $sanctionCount,
+            collectionSanctioned: $collectionSanctioned
         );
 
         // Starts updating data if it is missing or outdated
@@ -84,6 +86,7 @@ class MovieController extends Controller
                 'distributors' => $distributors,
                 'genres' => $genres,
                 'sanctionCount' => $sanctionCount,
+                'collectionSanctioned' => $collectionSanctioned,
                 'contentRatings' => $contentRatings,
                 'recommendation' => $recommendation,
                 'collection' => $collection,

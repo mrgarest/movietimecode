@@ -93,9 +93,12 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                     }</div>
                     <MovieCompany text={i18n.t("production")} companies={movieCheck.productions} />
                     <MovieCompany text={i18n.t("distributors")} companies={movieCheck.distributors} />
-                    {movieCheck.sanction_count != null && movieCheck.sanction_count > 0 && <>
+                    {movieCheck.sanction_count != null && movieCheck.sanction_count > 0 ? <>
                         <div>{i18n.t('sanctionCount')}</div>
                         <div className="mt:text-destructive mt:font-medium">{movieCheck.sanction_count}</div>
+                    </> : movieCheck.collection_sanctioned && <>
+                        <div>{i18n.t('sanctionCount')}</div>
+                        <div className="mt:text-yellow mt:leading-normal">{i18n.t('collectionSanctioned')}</div>
                     </>}
                     {/* "Not needed" is noted per episode, so for a TV series it says nothing about the whole series */}
                     {movieCheck.segments_count !== null && !(movieCheck.type === MovieType.TV && movieCheck.segments_count === 0) && <>
@@ -119,8 +122,8 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                 {movieCheck.recommendation && <div className="mt:border-t mt:border-border">
                     <div className="mt:text-base mt:font-bold mt:text-foreground mt:my-3">{i18n.t('recommendation')}</div>
                     <div className={cn("mt:text-sm mt:leading-normal",
-                        movieCheck.recommendation.color == 'red' && "mt:text-destructive",
-                        movieCheck.recommendation.color == 'yellow' && "mt:text-yellow",
+                        movieCheck.recommendation.risk_level === 2 && "mt:text-destructive",
+                        movieCheck.recommendation.risk_level === 1 && "mt:text-yellow",
                     )}>{movieCheck.recommendation.message}</div>
                 </div>}
 

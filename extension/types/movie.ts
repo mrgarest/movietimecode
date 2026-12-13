@@ -40,8 +40,9 @@ export interface MovieCheckResponse extends ServerResponse {
   distributors: MovieCheckCompany[] | null;
   segments_count: number | null;
   sanction_count: number | null;
+  collection_sanctioned?: boolean;
   recommendation: {
-    color: string;
+    risk_level: 0 | 1 | 2;
     message: string;
   } | null;
   imdb: {

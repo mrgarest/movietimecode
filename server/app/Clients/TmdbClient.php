@@ -162,7 +162,7 @@ class TmdbClient
     }
 
     /**
-     * Details of a collection (series of movies) with the list of its movies.
+     * Details of a collection with the list of its movies.
      */
     public function collectionDetails($id, ?string $language = null)
     {

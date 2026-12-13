@@ -6,10 +6,10 @@ import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { MovieGenre, MovieListFilters, MovieListSort, MovieRecommendationColor, MovieType, MovieYearRange } from '@/types/movie';
+import { MovieGenre, MovieListFilters, MovieListSort, MovieRiskLevel, MovieType, MovieYearRange } from '@/types/movie';
 
 const SORTS: MovieListSort[] = ['added', 'release_desc', 'release_asc'];
-const RECOMMENDATIONS: MovieRecommendationColor[] = ['green', 'yellow', 'red'];
+const RISKS: MovieRiskLevel[] = [0, 1, 2];
 const RATINGS = [5, 6, 7, 8];
 const TYPES: MovieType[] = ['movie', 'tv'];
 
@@ -24,21 +24,21 @@ const SORT_LABEL_KEYS: Record<MovieListSort, string> = {
     release_asc: 'sortReleaseAsc',
 };
 
-const RECOMMENDATION_LABEL_KEYS: Record<MovieRecommendationColor, string> = {
-    green: 'recommendationGreen',
-    yellow: 'recommendationYellow',
-    red: 'recommendationRed',
+const RISK_LABEL_KEYS: Record<MovieRiskLevel, string> = {
+    0: 'recommendationGreen',
+    1: 'recommendationYellow',
+    2: 'recommendationRed',
 };
 
-const RECOMMENDATION_DOT_CLASSES: Record<MovieRecommendationColor, string> = {
-    green: 'bg-green-500',
-    yellow: 'bg-yellow-500',
-    red: 'bg-destructive',
+const RISK_DOT_CLASSES: Record<MovieRiskLevel, string> = {
+    0: 'bg-green-500',
+    1: 'bg-yellow-500',
+    2: 'bg-destructive',
 };
 
 export const DEFAULT_FILTERS: MovieListFilters = {
     genres: [],
-    recommendations: [],
+    risks: [],
     year_from: null,
     year_to: null,
     rating: null,
@@ -56,7 +56,7 @@ export function normalizeFilters(filters: MovieListFilters): MovieListFilters {
     return {
         ...filters,
         genres: [...new Set(filters.genres)].sort(),
-        recommendations: RECOMMENDATIONS.filter(r => filters.recommendations.includes(r)),
+        risks: RISKS.filter(r => filters.risks.includes(r)),
         year_from,
         year_to,
     };
@@ -69,7 +69,7 @@ export function filtersToQuery(filters: MovieListFilters): string {
     const params = new URLSearchParams();
 
     if (filters.genres.length) params.set('genre', filters.genres.join(','));
-    if (filters.recommendations.length) params.set('recommendation', filters.recommendations.join(','));
+    if (filters.risks.length) params.set('risk', filters.risks.join(','));
     if (filters.year_from !== null) params.set('year_from', String(filters.year_from));
     if (filters.year_to !== null) params.set('year_to', String(filters.year_to));
     if (filters.rating !== null) params.set('rating', String(filters.rating));
@@ -119,8 +119,8 @@ function FilterSection({ title, children }: { title: string, children: ReactNode
     </div>;
 }
 
-function RecommendationDot({ color }: { color: MovieRecommendationColor }) {
-    return <span className={cn("size-2 rounded-full", RECOMMENDATION_DOT_CLASSES[color])} />;
+function RiskDot({ risk }: { risk: MovieRiskLevel }) {
+    return <span className={cn("size-2 rounded-full", RISK_DOT_CLASSES[risk])} />;
 }
 
 interface SortMenuProps {
@@ -209,7 +209,7 @@ export function MovieListFilterSheet({ filters, genres, yearRange, onApply }: Fi
 
     // Count of the applied filters (the sort is not counted)
     const appliedCount = filters.genres.length
-        + filters.recommendations.length
+        + filters.risks.length
         + (filters.year_from !== null || filters.year_to !== null ? 1 : 0)
         + (filters.rating !== null ? 1 : 0)
         + (filters.type !== null ? 1 : 0);
@@ -238,13 +238,13 @@ export function MovieListFilterSheet({ filters, genres, yearRange, onApply }: Fi
                 </FilterSection>
 
                 <FilterSection title={t('recommendation')}>
-                    {RECOMMENDATIONS.map(color => <FilterChip
-                        key={color}
-                        active={draft.recommendations.includes(color)}
-                        onClick={() => update({ recommendations: toggle(draft.recommendations, color) })}
+                    {RISKS.map(risk => <FilterChip
+                        key={risk}
+                        active={draft.risks.includes(risk)}
+                        onClick={() => update({ risks: toggle(draft.risks, risk) })}
                     >
-                        <RecommendationDot color={color} />
-                        {t(RECOMMENDATION_LABEL_KEYS[color])}
+                        <RiskDot risk={risk} />
+                        {t(RISK_LABEL_KEYS[risk])}
                     </FilterChip>)}
                 </FilterSection>
 
@@ -322,10 +322,10 @@ export function MovieListActiveFilters({ filters, selectedGenres, onChange }: Ac
         remove: { type: null },
     });
 
-    filters.recommendations.forEach(color => chips.push({
-        key: `recommendation-${color}`,
-        label: <><RecommendationDot color={color} />{t(RECOMMENDATION_LABEL_KEYS[color])}</>,
-        remove: { recommendations: filters.recommendations.filter(r => r !== color) },
+    filters.risks.forEach(risk => chips.push({
+        key: `risk-${risk}`,
+        label: <><RiskDot risk={risk} />{t(RISK_LABEL_KEYS[risk])}</>,
+        remove: { risks: filters.risks.filter(r => r !== risk) },
     }));
 
     if (filters.year_from !== null || filters.year_to !== null) chips.push({

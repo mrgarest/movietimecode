@@ -102,9 +102,12 @@ export default function MovieDetailPage({ movie }: Props) {
                             <MovieCompany text={t("production")} companies={movie.productions} />
                             <MovieCompany text={t("distributors")} companies={movie.distributors} />
 
-                            {movie.sanction_count != null && movie.sanction_count > 0 && <>
+                            {movie.sanction_count != null && movie.sanction_count > 0 ? <>
                                 <div>{t('sanctionCount')}</div>
                                 <div className="text-destructive font-medium">{movie.sanction_count}</div>
+                            </> : movie.collection_sanctioned && <>
+                                <div>{t('sanctionCount')}</div>
+                                <div className="text-yellow-500">{t('collectionSanctioned')}</div>
                             </>}
 
                             {movie.aznude?.is_nude && <>
@@ -122,8 +125,8 @@ export default function MovieDetailPage({ movie }: Props) {
                             <div className="space-y-1.5">
                                 <div className="text-lg font-bold">{t('recommendation')}</div>
                                 <div className={cn("text-sm leading-normal",
-                                    movie.recommendation.color == 'red' && "text-destructive",
-                                    movie.recommendation.color == 'yellow' && "text-yellow-500",
+                                    movie.recommendation.risk_level === 2 && "text-destructive",
+                                    movie.recommendation.risk_level === 1 && "text-yellow-500",
                                 )}>{movie.recommendation.message}</div>
                             </div>
                         </>}

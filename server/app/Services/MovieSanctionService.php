@@ -32,6 +32,28 @@ class MovieSanctionService
     }
 
     /**
+     * Whether another movie of the same collection has approved sanctions.
+     *
+     * @param Movie $movie
+     * @return bool
+     */
+    public function hasCollectionSanctions(Movie $movie): bool
+    {
+        if (!$movie->collection_id) return false;
+
+        // IDs of the movies of the collection with sanctions, cached for the whole collection
+        $movieIds = Cache::remember(MovieSanctionCacheKey::collectionMovies($movie->collection_id), Carbon::now()->addMinutes(5), function () use ($movie) {
+            return MovieSanction::approved()
+                ->whereHas('movie', fn($q) => $q->where('collection_id', $movie->collection_id))
+                ->distinct()
+                ->pluck('movie_id')
+                ->all();
+        });
+
+        return collect($movieIds)->contains(fn($id) => (int) $id !== (int) $movie->id);
+    }
+
+    /**
      * Creates a movie sanction report for the specified user.
      *
      * @param string $deviceToken
