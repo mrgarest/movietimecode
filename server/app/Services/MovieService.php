@@ -354,6 +354,7 @@ class MovieService
      * @param CompanyService $companyService
      * @param AznudeService $aznudeService
      * @param GenreService $genreService
+     * @param CollectionService $collectionService
      * @param int $tmdbId
      * @param MovieType $type
      * 
@@ -366,6 +367,7 @@ class MovieService
         CompanyService $companyService,
         AznudeService $aznudeService,
         GenreService $genreService,
+        CollectionService $collectionService,
         int $tmdbId,
         MovieType $type = MovieType::MOVIE
     ): ?Movie {
@@ -390,7 +392,14 @@ class MovieService
         // Get the movie genres, creating the missing ones
         $genres = $genreService->getOrCreateFromTmdb($movieDetails['genres'] ?? []);
 
-        $movie = DB::transaction(function () use ($type, $isTv, $movieDetails, $movieTranslations, $companyService, $infoImdb, $aznude, $genres) {
+        // The series of movies (TV series have none)
+        $collectionTmdbId = $movieDetails['belongs_to_collection']['id'] ?? null;
+        $collection = $collectionTmdbId ? $collectionService->getOrCreate(
+            (int) $collectionTmdbId,
+            $movieDetails['belongs_to_collection']['backdrop_path'] ?? null
+        ) : null;
+
+        $movie = DB::transaction(function () use ($type, $isTv, $movieDetails, $movieTranslations, $companyService, $infoImdb, $aznude, $genres, $collection) {
             // Saving the movie to the database
             $originalLangCode = strtolower($movieDetails['original_language']);
 
@@ -402,6 +411,7 @@ class MovieService
                 ),
                 'type' => $type,
                 'tmdb_id' => $movieDetails['id'],
+                'collection_id' => $collection?->id,
                 'imdb_id' => $movieDetails['imdb_id'] ?? null,
                 'lang_code' => $originalLangCode,
                 'duration' => !empty($movieDetails['runtime']) ? $movieDetails['runtime'] * 60 : null,
@@ -498,6 +508,9 @@ class MovieService
             movie: $movie
         );
 
+        // The other movies of the series are imported in the background, one after another
+        if ($collection) $collectionService->scheduleMoviesImport($collection);
+
         // Asynchronous addition of localized images and videos to a movie
         AddImagesToMovie::dispatch($movie->id, $movieDetails['id'], $type)->delay(Carbon::now()->addSeconds(mt_rand(2, 120)));
         AddVideosToMovie::dispatch($movie->id, $movieDetails['id'], $type)->delay(Carbon::now()->addSeconds(mt_rand(2, 120)));
@@ -507,12 +520,42 @@ class MovieService
             [
                 RefreshMovieDataType::IMDB_INFO,
                 RefreshMovieDataType::IMDB_CONTENT_RATINGS
-            ] as $type
+            ] as $t
         ) {
-            Cache::put(MovieCacheKey::refreshData($movie->id, $type), true, Carbon::now()->addMinutes(20));
+            Cache::put(MovieCacheKey::refreshData($movie->id, $t), true, Carbon::now()->addMinutes(20));
         }
 
         return $movie;
+    }
+
+    /**
+     * Data of the movie card (lists, series). The movie needs the loaded translations and the original translation.
+     *
+     * @param Movie $movie
+     * @param string $langCode
+     * @return MovieSearchData
+     */
+    public function toCardData(Movie $movie, string $langCode): MovieSearchData
+    {
+        $translation = $movie->translations->firstWhere('lang_code', $langCode)
+            ?? $movie->translations->firstWhere('lang_code', Language::fallback());
+        $original = $movie->originalTranslation;
+
+        $posterPath = $translation?->poster_path ?? $original?->poster_path;
+
+        return new MovieSearchData(
+            id: $movie->id,
+            tmdbId: $movie->tmdb_id,
+            slug: $movie->slug,
+            type: $movie->type,
+            endYear: $movie->end_date?->year,
+            ratingImdb: $movie->rating_imdb,
+            releaseYear: $movie->release_date->year,
+            title: $translation?->title ?? $original?->title,
+            originalTitle: $original?->title,
+            posterUrl: $posterPath ? TmdbClient::getImageUrl('w200', str_replace('/', '', $posterPath)) : null,
+            trailer: $translation?->trailer ?? $original?->trailer,
+        );
     }
 
     /**
@@ -924,27 +967,9 @@ class MovieService
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),
-                'items' => $paginator->getCollection()->map(function (Movie $movie) use ($langCode) {
-                    $translation = $movie->translations->firstWhere('lang_code', $langCode)
-                        ?? $movie->translations->firstWhere('lang_code', Language::fallback());
-                    $original = $movie->originalTranslation;
-
-                    $posterPath = $translation?->poster_path ?? $original?->poster_path;
-
-                    return (new MovieSearchData(
-                        id: $movie->id,
-                        tmdbId: $movie->tmdb_id,
-                        slug: $movie->slug,
-                        type: $movie->type,
-                        endYear: $movie->end_date?->year,
-                        ratingImdb: $movie->rating_imdb,
-                        releaseYear: $movie->release_date->year,
-                        title: $translation?->title ?? $original?->title,
-                        originalTitle: $original?->title,
-                        posterUrl: $posterPath ? TmdbClient::getImageUrl('w200', str_replace('/', '', $posterPath)) : null,
-                        trailer: $translation?->trailer ?? $original?->trailer,
-                    ))->toArray();
-                })->all()
+                'items' => $paginator->getCollection()
+                    ->map(fn(Movie $movie) => $this->toCardData($movie, $langCode)->toArray())
+                    ->all()
             ];
         });
 

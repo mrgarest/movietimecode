@@ -63,6 +63,10 @@ export interface MovieDetailResponse extends ServerResponse {
     poster_url: string | null;
     backdrop_url: string | null;
     trailer: string | null;
+    collection: {
+        backdrop_url: string | null;
+        movies: MovieCard[];
+    } | null;
 }
 
 export interface MovieGenre {

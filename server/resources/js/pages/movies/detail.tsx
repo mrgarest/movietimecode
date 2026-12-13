@@ -1,4 +1,4 @@
-import { ImdbContentRating, MovieCheckCompany, MovieDetailResponse } from "@/types/movie";
+import { ImdbContentRating, MovieCard, MovieCheckCompany, MovieDetailResponse } from "@/types/movie";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { ImdbContentRatingId } from "@/enums/imdb";
@@ -11,7 +11,11 @@ import { LegalAgeLink } from "@/components/LegalAgeLink";
 import { TrailerModal, useTrailerModal } from "@/components/TrailerModal";
 import { PlayButton } from "@/components/PlayButton";
 import { Link } from "@inertiajs/react";
-import { formatYears } from "@/utils/movie";
+import { formatYears, moviePath } from "@/utils/movie";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 
 interface Props {
     movie: MovieDetailResponse
@@ -170,6 +174,7 @@ export default function MovieDetailPage({ movie }: Props) {
                         >{genre.name}</Link>)}
                     </div>}
                 </div>}
+                {movie.collection && <MovieCollectionBanner backdropUrl={movie.collection.backdrop_url} movies={movie.collection.movies} />}
             </div>
         </div>
 
@@ -178,6 +183,82 @@ export default function MovieDetailPage({ movie }: Props) {
             open={trailerOpen}
             onClose={closeTrailer}
         />}
+    </>);
+};
+
+/**
+ * Banner of the collection the movie belongs to with a few posters of its movies.
+ * Opens the full list of the movies of the collection in a dialog.
+ * @param backdropUrl - background image
+ * @param movies - movies of the collection, in the order of release
+ */
+const MovieCollectionBanner = ({ backdropUrl, movies }: { backdropUrl: string | null, movies: MovieCard[] }) => {
+    const { t } = useTranslation();
+    const [isOpen, setOpen] = useState(false);
+
+    if (movies.length < 2) return null;
+
+    const shownPosters = movies.slice(0, 5);
+    const hiddenCount = movies.length - shownPosters.length;
+
+    return (<>
+        <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="group relative block w-full overflow-hidden rounded-xl border border-border/50 bg-secondary text-left cursor-pointer">
+            {backdropUrl && <img
+                className="absolute inset-0 h-full w-full object-cover scale-110 blur-xs duration-500 group-hover:scale-115"
+                src={backdropUrl}
+                alt="" />}
+            <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/70 to-black/40" />
+
+            <div className="relative z-1 flex items-end justify-between gap-4 p-4 sm:p-5">
+                <div className="space-y-3 min-w-0">
+                    <div className="text-lg sm:text-xl font-bold text-white">{t('partOfTheSeries')}</div>
+                    <div className="flex items-center">
+                        {shownPosters.map((item, index) => <img
+                            key={item.id}
+                            className={cn("w-10 h-14 sm:w-12 sm:h-[72px] shrink-0 rounded-md object-cover ring-2 ring-black/60 bg-accent", index > 0 && "-ml-3")}
+                            src={item.poster_url || "/images/not_found_poster.webp"}
+                            alt={item.title} />)}
+                        {hiddenCount > 0 && <div className="-ml-3 w-10 h-14 sm:w-12 sm:h-[72px] shrink-0 rounded-md ring-2 ring-black/60 bg-black/70 backdrop-blur-xs flex items-center justify-center text-xs font-bold text-white">+{hiddenCount}</div>}
+                    </div>
+                </div>
+                <div className="shrink-0 flex items-center gap-1 text-sm font-medium text-white/80 duration-300 group-hover:text-white">
+                    <span className="max-sm:hidden">{t('view')}</span>
+                    <ChevronRight className="size-5 duration-300 group-hover:translate-x-0.5" />
+                </div>
+            </div>
+        </button>
+
+        <Dialog open={isOpen} onOpenChange={setOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{t('moviesOfTheSeries')}</DialogTitle>
+                </DialogHeader>
+                <div className="overflow-hidden -mx-6 -mb-6">
+                    <ScrollArea className="max-h-[60vh] [&>[data-slot=scroll-area-viewport]]:max-h-[60vh]">
+                        <div className="px-3 pb-3">
+                            {movies.map(item => <Link
+                                key={item.id}
+                                href={moviePath(item)}
+                                className="flex items-center gap-3 p-3 rounded-xl hover:bg-secondary duration-200 select-none">
+                                <img
+                                    className="w-10 h-14 shrink-0 object-cover rounded-md bg-accent"
+                                    src={item.poster_url || "/images/not_found_poster.webp"}
+                                    alt={item.title} />
+                                <div className="flex flex-col min-w-0">
+                                    <span className="text-sm text-foreground font-semibold truncate">{item.title}</span>
+                                    <span className="text-xs text-muted-foreground font-medium">
+                                        {item.release_year}{item.rating_imdb && <> · IMDb {item.rating_imdb}</>}
+                                    </span>
+                                </div>
+                            </Link>)}
+                        </div>
+                    </ScrollArea>
+                </div>
+            </DialogContent>
+        </Dialog>
     </>);
 };
 

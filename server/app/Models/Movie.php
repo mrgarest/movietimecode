@@ -16,6 +16,7 @@ class Movie extends Model
         'slug',
         'type',
         'tmdb_id',
+        'collection_id',
         'imdb_id',
         'lang_code',
         'duration',
@@ -34,6 +35,7 @@ class Movie extends Model
         'slug' => 'string',
         'type' => MovieType::class,
         'tmdb_id' => 'int',
+        'collection_id' => 'int',
         'imdb_id' => 'string',
         'duration' => 'int',
         'lang_code' => 'string',
@@ -127,6 +129,11 @@ class Movie extends Model
     public function sanctions()
     {
         return $this->hasMany(MovieSanction::class);
+    }
+
+    public function collection()
+    {
+        return $this->belongsTo(MovieCollection::class, 'collection_id');
     }
 
     public function genres()

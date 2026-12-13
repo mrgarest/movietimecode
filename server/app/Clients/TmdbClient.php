@@ -161,6 +161,16 @@ class TmdbClient
         return $this->get(self::API_BASE . "/movie/$id/external_ids");
     }
 
+    /**
+     * Details of a collection (series of movies) with the list of its movies.
+     */
+    public function collectionDetails($id, ?string $language = null)
+    {
+        $language ??= Language::tmdbLocale(Language::fallback());
+
+        return $this->get(self::API_BASE . "/collection/$id", ['language' => $language]);
+    }
+
     public static function getImageUrl(string $size, $path)
     {
         return $path ? "https://image.tmdb.org/t/p/$size/" . ltrim($path, '/') : null;

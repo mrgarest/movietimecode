@@ -16,6 +16,7 @@ use App\Http\Resources\Movie\MoviePreviewResource;
 use App\Http\Resources\Movie\MovieSearchResource;
 use App\Http\Resources\SuccessResource;
 use App\Models\Movie;
+use App\Services\CollectionService;
 use App\Services\CompanyService;
 use App\Services\IMDB\ImdbService;
 use App\Services\MovieSanctionService;
@@ -192,8 +193,12 @@ class MovieController extends Controller
         MovieSanctionService $sanctionService,
         TimecodeService $timecodeService,
         CompanyService $companyService,
-        ImdbService $imdbService
+        ImdbService $imdbService,
+        CollectionService $collectionService
     ): MovieCheckResource {
+        // The series of the movie is checked for new movies in the background
+        $collectionService->checkForMovie($movie);
+
         // Get the count of sanctions
         $sanctionCount = $sanctionService->getCount($movie->id);
 
@@ -240,7 +245,8 @@ class MovieController extends Controller
         MovieService $movieService,
         MovieSanctionService $sanctionService,
         CompanyService $companyService,
-        ImdbService $imdbService
+        ImdbService $imdbService,
+        CollectionService $collectionService
     ) {
         // Get the movie model
         $movie = $movieService->getOrImport(
@@ -249,6 +255,9 @@ class MovieController extends Controller
         );
 
         if (!$movie) throw ApiException::notFound();
+
+        // The series of the movie is checked for new movies in the background
+        $collectionService->checkForMovie($movie);
 
         $translation = $movieService->getTranslation($movie);
         $originalTranslation = $movieService->getOriginalTranslation($movie);

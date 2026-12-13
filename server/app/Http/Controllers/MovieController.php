@@ -6,6 +6,7 @@ use App\Enums\MovieCompanyRole;
 use App\DTO\Movie\MovieListFilterData;
 use App\Http\Resources\Movie\MovieCardResource;
 use App\Http\Resources\Movie\MovieDetailResource;
+use App\Services\CollectionService;
 use App\Services\CompanyService;
 use App\Services\GenreService;
 use App\Services\IMDB\ImdbService;
@@ -25,7 +26,8 @@ class MovieController extends Controller
         MovieSanctionService $sanctionService,
         CompanyService $companyService,
         GenreService $genreService,
-        ImdbService $imdbService
+        ImdbService $imdbService,
+        CollectionService $collectionService
     ) {
         // Legacy URL with the TMDB ID (/movies/850165): a permanent redirect to the slug
         if ($request->segment(1) === 'movies' && ctype_digit($slug)) {
@@ -58,6 +60,10 @@ class MovieController extends Controller
         // Get content ratings
         $contentRatings = $imdbService->getContentRatings($movie);
 
+        // Movies of the series the ones that are not in the database yet are imported in the background
+        $collection = $collectionService->checkForMovie($movie);
+        $collectionMovies = $collection ? $collectionService->getMovies($collection) : collect();
+
         // Recommendation for the movie
         $recommendation = $movieService->checkRecommendation(
             movie: $movie,
@@ -79,7 +85,9 @@ class MovieController extends Controller
                 'genres' => $genres,
                 'sanctionCount' => $sanctionCount,
                 'contentRatings' => $contentRatings,
-                'recommendation' => $recommendation
+                'recommendation' => $recommendation,
+                'collection' => $collection,
+                'collectionMovies' => $collectionMovies,
             ])->resolve()
         ]);
     }

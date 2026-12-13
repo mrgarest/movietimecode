@@ -19,6 +19,16 @@ class MovieCacheKey
         return  self::ROT . 'search.' . ($type ? $type->value . '.' : '') . md5($title) . ($year != null ? '.' . $year : '');
     }
 
+    public static function collectionMovies(int $collectionId, string $langCode): string
+    {
+        return self::ROT . 'collection.movies.' . $collectionId . '.' . $langCode;
+    }
+
+    public static function collectionImportScheduled(int $collectionId): string
+    {
+        return self::ROT . 'collection.import_scheduled.' . $collectionId;
+    }
+
     public static function tvEndYear(int $tmdbId): string
     {
         return self::ROT . 'tv.end_year.' . $tmdbId;

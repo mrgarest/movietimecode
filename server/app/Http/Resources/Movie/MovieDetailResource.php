@@ -54,7 +54,20 @@ class MovieDetailResource extends SuccessResource
             ] : null,
             'poster_url' => TmdbClient::getImageUrl('w500', $translation?->poster_path ?? $original?->poster_path),
             'backdrop_url' => TmdbClient::getImageUrl('w500', $translation?->backdrop_path ?? $original?->backdrop_path),
-            'trailer' => $translation?->trailer ?? $original?->trailer
+            'trailer' => $translation?->trailer ?? $original?->trailer,
+            'collection' => $this->formatCollection(),
+        ];
+    }
+
+    private function formatCollection(): ?array
+    {
+        $collection = $this->resource['collection'] ?? null;
+        $movies = $this->resource['collectionMovies'] ?? collect();
+        if (!$collection || $movies->count() < 2) return null;
+
+        return [
+            'backdrop_url' => TmdbClient::getImageUrl('w780', $collection->backdrop_path),
+            'movies' => MovieCardResource::collection($movies)->resolve(),
         ];
     }
 
