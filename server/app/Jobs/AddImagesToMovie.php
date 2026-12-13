@@ -34,6 +34,7 @@ class AddImagesToMovie implements ShouldQueue
     public function handle(TmdbClient $tmdbClient): void
     {
         $images = $tmdbClient->images($this->type ?? MovieType::MOVIE, $this->tmdbId);
+        if (!$images) return;
 
         // Get all translations for this movie
         $translations = MovieTranslation::where('movie_id', $this->movieId)->get();
