@@ -5,7 +5,7 @@ import * as z from "zod";
 import { DateTime } from "luxon";
 import { X } from "lucide-react";
 import { MovieSearchItem } from "@/types/movie";
-import { SanctionReason, SanctionType } from "@/enums/sanction";
+import { SanctionReason } from "@/enums/sanction";
 import { ErrorCode } from "@/enums/error-code";
 import { movieApi } from "@/api/movie";
 import { getDeviceToken } from "@/utils/user";
@@ -33,7 +33,6 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
             .min(2, i18n.t("textMustBeLongerValue", { value: 2 }))
             .max(60, i18n.t("maximumLengthTextShouldNotExceedValue", { value: 60 }))
             .regex(/^[a-zA-Z0-9_]+$/, i18n.t("usernameInvalidFormat")),
-        type: z.string().min(1, i18n.t("selectType")),
         reason: z.string().min(1, i18n.t("selectReason")),
         comment: z.string()
             .min(2, i18n.t("textMustBeLongerValue", { value: 2 }))
@@ -48,7 +47,6 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
         defaultValues: {
             username: "",
             comment: "",
-            type: "",
             reason: "",
             occurred_at: today ?? "",
         },
@@ -75,7 +73,6 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
                 device_token: await getDeviceToken(),
                 username: values.username.trim(),
                 occurred_at: values.occurred_at,
-                type: Number(values.type),
                 reason: Number(values.reason),
                 ...(comment ? { comment } : {}),
             });
@@ -160,51 +157,28 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
                         )}
                     />
 
-                    <div className="mt:grid mt:grid-cols-2 mt:gap-4">
-                        <FormField
-                            control={form.control}
-                            name="type"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{i18n.t("typeOfSanction")}</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="mt:w-full">
-                                                <SelectValue placeholder={i18n.t("selectType")} />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            <SelectItem value={String(SanctionType.BANNED)}>{i18n.t("ban")}</SelectItem>
-                                            <SelectItem value={String(SanctionType.STRIKE)}>{i18n.t("strike")}</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="reason"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{i18n.t("reason")}</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="mt:w-full">
-                                                <SelectValue placeholder={i18n.t("selectReason")} />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            <SelectItem value={String(SanctionReason.COPYRIGHT)}>{i18n.t("copyright")}</SelectItem>
-                                            <SelectItem value={String(SanctionReason.SEXUAL_CONTENT)}>{i18n.t("sexualContent")}</SelectItem>
-                                            <SelectItem value={String(SanctionReason.OTHER)}>{i18n.t("other")}</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
+                    <FormField
+                        control={form.control}
+                        name="reason"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>{i18n.t("reason")}</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger className="mt:w-full">
+                                            <SelectValue placeholder={i18n.t("selectReason")} />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value={String(SanctionReason.COPYRIGHT)}>{i18n.t("copyright")}</SelectItem>
+                                        <SelectItem value={String(SanctionReason.SEXUAL_CONTENT)}>{i18n.t("sexualContent")}</SelectItem>
+                                        <SelectItem value={String(SanctionReason.OTHER)}>{i18n.t("other")}</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
 
                     <FormField
                         control={form.control}

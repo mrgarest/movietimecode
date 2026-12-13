@@ -39,8 +39,7 @@ export interface MovieCheckResponse extends ServerResponse {
   productions: MovieCheckCompany[] | null;
   distributors: MovieCheckCompany[] | null;
   segments_count: number | null;
-  ban_count: number | null;
-  sitrike_count: number | null;
+  sanction_count: number | null;
   recommendation: {
     color: string;
     message: string;

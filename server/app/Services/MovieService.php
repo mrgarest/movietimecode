@@ -10,13 +10,11 @@ use App\DTO\Movie\MovieListFilterData;
 use App\DTO\Movie\MoviePreviewData;
 use App\DTO\Movie\MovieSearchData;
 use App\DTO\Movie\MovieCheckRecommendationData;
-use App\DTO\Movie\MovieSanctionCountData;
 use App\Enums\EventType;
 use App\Enums\MovieCompanyRole;
 use App\Enums\MovieRecommendation;
 use App\Enums\MovieSort;
 use App\Enums\MovieType;
-use App\Enums\SanctionType;
 use App\Enums\RefreshMovieDataType;
 use App\Enums\StorageId;
 use App\Exceptions\ApiException;
@@ -624,7 +622,7 @@ class MovieService
         Movie $movie,
         Collection $productions,
         Collection $distributors,
-        MovieSanctionCountData $sanctionCounts,
+        int $sanctionCount,
         ?string $langCode = null
     ): MovieCheckRecommendationData {
         $langCode ??= Language::default();
@@ -648,8 +646,8 @@ class MovieService
             isTv: $movie->isTv()
         );
 
-        // Checking for bans and sanctions
-        if ($sanctionCounts->bans > 0 || $sanctionCounts->strikes > 0) return MovieCheckRecommendationData::fromLang(
+        // Checking for sanctions (bans and strikes)
+        if ($sanctionCount > 0) return MovieCheckRecommendationData::fromLang(
             color: 'red',
             key: 'Sanction',
             langCode: $langCode,
@@ -1075,12 +1073,10 @@ class MovieService
     }
 
     /**
-     * Approved bans and strikes (the same as MovieSanctionService::getCounts()).
+     * Approved sanctions (the same as MovieSanctionService::getCount()).
      */
     private function whereBlockingSanction(Builder $query): Builder
     {
-        return $query
-            ->whereNotNull('approved_at')
-            ->whereIn('type', [SanctionType::BANNED->value, SanctionType::STRIKE->value]);
+        return $query->whereNotNull('approved_at');
     }
 }

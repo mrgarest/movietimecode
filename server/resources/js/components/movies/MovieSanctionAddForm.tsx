@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { SanctionReason, SanctionType } from "@/enums/sanction";
+import { SanctionReason } from "@/enums/sanction";
 import { DatePicker } from "../ui/date-picker";
 import { useState } from "react";
 import { MovieImportResponse, MovieSearchItem, MovieType } from "@/types/movie";
@@ -45,7 +45,6 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
             .min(2, t("textMustBeLongerValue", { value: 2 }))
             .max(60, t("maximumLengthTextShouldNotExceedValue", { value: 256 }))
             .regex(/^[a-zA-Z0-9_]+$/, t("usernameInvalidFormat")),
-        type: z.string().min(1, t("selectType")),
         reason: z.string().min(1, t("selectReason")),
         comment: z.string()
             .min(2, t("textMustBeLongerValue", { value: 2 }))
@@ -70,7 +69,6 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
         defaultValues: {
             username: "",
             comment: "",
-            type: "",
             reason: ""
         },
     });
@@ -196,51 +194,28 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
                     )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                        control={form.control}
-                        name="type"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t("typeOfSanction")}</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl className="w-full">
-                                        <SelectTrigger>
-                                            <SelectValue placeholder={t("selectType")} />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        <SelectItem value={String(SanctionType.BANNED)}>{t('ban')}</SelectItem>
-                                        <SelectItem value={String(SanctionType.STRIKE)}>{t('strike')}</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="reason"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t("reason")}</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl className="w-full">
-                                        <SelectTrigger>
-                                            <SelectValue placeholder={t("selectReason")} />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        <SelectItem value={String(SanctionReason.COPYRIGHT)}>{t('copyright')}</SelectItem>
-                                        <SelectItem value={String(SanctionReason.SEXUAL_CONTENT)}>{t('sexualContent')}</SelectItem>
-                                        <SelectItem value={String(SanctionReason.OTHER)}>{t('other')}</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                </div>
+                <FormField
+                    control={form.control}
+                    name="reason"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>{t("reason")}</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl className="w-full">
+                                    <SelectTrigger>
+                                        <SelectValue placeholder={t("selectReason")} />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    <SelectItem value={String(SanctionReason.COPYRIGHT)}>{t('copyright')}</SelectItem>
+                                    <SelectItem value={String(SanctionReason.SEXUAL_CONTENT)}>{t('sexualContent')}</SelectItem>
+                                    <SelectItem value={String(SanctionReason.OTHER)}>{t('other')}</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
 
                 <FormField
                     control={form.control}

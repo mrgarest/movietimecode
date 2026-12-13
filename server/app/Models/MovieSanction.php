@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\SanctionReason;
-use App\Enums\SanctionType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -14,7 +13,6 @@ class MovieSanction extends Model
         'device_token',
         'user_id',
         'username',
-        'type',
         'reason',
         'comment',
         'file_name',
@@ -30,7 +28,6 @@ class MovieSanction extends Model
         'device_token' => 'string',
         'user_id' => 'int',
         'username' => 'string',
-        'type' => SanctionType::class,
         'reason' => SanctionReason::class,
         'comment' => 'string',
         'file_name' => 'string',

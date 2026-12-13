@@ -98,14 +98,9 @@ export default function MovieDetailPage({ movie }: Props) {
                             <MovieCompany text={t("production")} companies={movie.productions} />
                             <MovieCompany text={t("distributors")} companies={movie.distributors} />
 
-                            {movie.ban_count != null && movie.ban_count > 0 && <>
-                                <div>{t('banCount')}</div>
-                                <div className="text-destructive font-medium">{movie.ban_count}</div>
-                            </>}
-
-                            {movie.sitrike_count != null && movie.sitrike_count > 0 && <>
-                                <div>{t('strikeCount')}</div>
-                                <div className="text-destructive font-medium">{movie.sitrike_count}</div>
+                            {movie.sanction_count != null && movie.sanction_count > 0 && <>
+                                <div>{t('sanctionCount')}</div>
+                                <div className="text-destructive font-medium">{movie.sanction_count}</div>
                             </>}
 
                             {movie.aznude?.is_nude && <>

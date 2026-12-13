@@ -15,7 +15,6 @@ export interface SanctionReport {
   device_token: string;
   username: string;
   occurred_at: string;
-  type: number;
   reason: number;
   comment?: string;
 }

@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInView } from "react-intersection-observer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { SanctionReason, SanctionType } from "@/enums/sanction";
+import { SanctionReason } from "@/enums/sanction";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDate } from "@/utils/format";
@@ -44,7 +44,6 @@ interface Reports {
         id: number;
         username: string;
     } | null;
-    type: number;
     reason: number | null;
     comment: string | null;
     occurred_at: string | null;
@@ -190,22 +189,6 @@ export default function MovieSanctionPage() {
     };
 
     /**
-     * Type-to-text conversion.
-     * @param id 
-     * @returns 
-     */
-    const getTypeText = (id: number) => {
-        switch (id) {
-            case SanctionType.BANNED:
-                return t('ban');
-            case SanctionType.STRIKE:
-                return t('strike');
-            default:
-                return 'N/A';
-        }
-    };
-
-    /**
     * Reason-to-text conversion.
     * @param id 
     * @returns 
@@ -261,13 +244,9 @@ export default function MovieSanctionPage() {
                                 <div>Username</div>
                                 <div>{item.username}</div>
 
-                                {item.approved_by && <>
-                                    <div>{t('typeOfSanction')}</div>
-                                    <div>{getTypeText(item.reports[0].type)}</div>
-                                    {item.reports[0].reason && <>
-                                        <div>{t('reason')}</div>
-                                        <div>{getReasonText(item.reports[0].reason)}</div>
-                                    </>}
+                                {item.approved_by && item.reports[0].reason && <>
+                                    <div>{t('reason')}</div>
+                                    <div>{getReasonText(item.reports[0].reason)}</div>
                                 </>}
 
                                 {getReporters(item.reports).length > 0 && <>
@@ -323,9 +302,6 @@ export default function MovieSanctionPage() {
                                 "space-y-1",
                                 index > 0 && "border-t border-border pt-3")}>
                                 <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm text-foreground font-medium">
-                                    <div>{t('typeOfSanction')}</div>
-                                    <div>{getTypeText(item.type)}</div>
-
                                     {item.reason && <>
                                         <div>{t('reason')}</div>
                                         <div>{getReasonText(item.reason)}</div>

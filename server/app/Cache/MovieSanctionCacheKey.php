@@ -6,8 +6,8 @@ class MovieSanctionCacheKey
 {
     private const ROT = 'movie.sanction.';
 
-    public static function counts(int $id): string
+    public static function count(int $id): string
     {
-        return  self::ROT . 'counts.' . $id;
+        return self::ROT . 'count.' . $id;
     }
 }

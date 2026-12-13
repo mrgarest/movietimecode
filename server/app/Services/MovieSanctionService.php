@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Helpers\Language;
 use App\Cache\MovieSanctionCacheKey;
-use App\DTO\Movie\MovieSanctionCountData;
 use App\Enums\SanctionReason;
-use App\Enums\SanctionType;
 use App\Exceptions\ApiException;
 use App\Models\Movie;
 use App\Models\MovieSanction;
@@ -21,30 +19,16 @@ use Illuminate\Support\Str;
 class MovieSanctionService
 {
     /**
-     * Get the count of bans/strikes.
-     * 
+     * Get the count of approved sanctions (bans and strikes together).
+     *
      * @param int $movieId
-     * @return MovieSanctionCountData
+     * @return int
      */
-    public function getCounts(int $movieId): MovieSanctionCountData
+    public function getCount(int $movieId): int
     {
-        return MovieSanctionCountData::fromArray(Cache::remember(MovieSanctionCacheKey::counts($movieId), Carbon::now()->addMinutes(5), function () use ($movieId) {
-            $targetTypes = [
-                SanctionType::BANNED->value,
-                SanctionType::STRIKE->value
-            ];
-            $results = MovieSanction::movieId($movieId)
-                ->approved()
-                ->whereIn('type', $targetTypes)
-                ->select('type', DB::raw('count(*) as count'))
-                ->groupBy('type')
-                ->pluck('count', 'type');
-
-            return (new MovieSanctionCountData(
-                bans: $results[$targetTypes[0]] ?? 0,
-                strikes: $results[$targetTypes[1]] ?? 0,
-            ))->toArray();
-        }));
+        return Cache::remember(MovieSanctionCacheKey::count($movieId), Carbon::now()->addMinutes(5), function () use ($movieId) {
+            return MovieSanction::movieId($movieId)->approved()->count();
+        });
     }
 
     /**
@@ -53,7 +37,6 @@ class MovieSanctionService
      * @param string $deviceToken
      * @param User|null $user
      * @param string $username
-     * @param SanctionType $type
      * @param SanctionReason|null $reason
      * @param int|null $movieId
      * @param int|null $tmdbId
@@ -67,7 +50,6 @@ class MovieSanctionService
         string $deviceToken,
         ?User $user,
         string $username,
-        SanctionType $type,
         ?SanctionReason $reason,
         ?int $movieId = null,
         ?int $tmdbId = null,
@@ -104,7 +86,6 @@ class MovieSanctionService
             'device_token' => $deviceToken,
             'user_id' => $user?->id,
             'username' => $username,
-            'type' => $type,
             'reason' => $reason,
             'comment' => $comment ? trim($comment) : null,
             'file_name' => null,

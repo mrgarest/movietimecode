@@ -44,8 +44,8 @@ class MovieController extends Controller
         $translation = $movieService->getTranslation($movie);
         $originalTranslation = $movieService->getOriginalTranslation($movie);
 
-        // Maximum count of added segments
-        $sanctionCounts = $sanctionService->getCounts($movie->id);
+        // Get the count of sanctions
+        $sanctionCount = $sanctionService->getCount($movie->id);
 
         // Get companies for the movie
         $companies = $companyService->getForMovie($movie);
@@ -63,7 +63,7 @@ class MovieController extends Controller
             movie: $movie,
             productions: $productions,
             distributors: $distributors,
-            sanctionCounts: $sanctionCounts
+            sanctionCount: $sanctionCount
         );
 
         // Starts updating data if it is missing or outdated
@@ -77,7 +77,7 @@ class MovieController extends Controller
                 'productions' => $productions,
                 'distributors' => $distributors,
                 'genres' => $genres,
-                'sanctionCounts' => $sanctionCounts,
+                'sanctionCount' => $sanctionCount,
                 'contentRatings' => $contentRatings,
                 'recommendation' => $recommendation
             ])->resolve()

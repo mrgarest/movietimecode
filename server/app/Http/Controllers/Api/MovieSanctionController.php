@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Helpers\Language;
 use App\Enums\SanctionReason;
-use App\Enums\SanctionType;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Movie\MovieSanctionResource;
@@ -31,7 +30,6 @@ class MovieSanctionController extends Controller
             'device_token' => 'required|string|max:64',
             'username' => 'required|string|min:2|max:60',
 
-            'type' => ['required', new Enum(SanctionType::class)],
             'reason' => ['nullable', new Enum(SanctionReason::class)],
 
             'comment' => 'nullable|string|min:2|max:256',
@@ -49,7 +47,6 @@ class MovieSanctionController extends Controller
             deviceToken: $validated['device_token'],
             user: $user,
             username: $validated['username'],
-            type: SanctionType::from((int) $validated['type']),
             reason: !empty($validated['reason']) ? SanctionReason::tryFrom((int) $validated['reason']) : null,
             comment: $validated['comment'] ?? null,
             file: $request->file('image'),

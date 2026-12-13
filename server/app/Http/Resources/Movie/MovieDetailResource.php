@@ -39,8 +39,7 @@ class MovieDetailResource extends SuccessResource
             'productions' => $this->formatCompanies($this->resource['productions']),
             'distributors' => $this->formatCompanies($this->resource['distributors']),
             'genres' => $this->formatGenres(),
-            'ban_count' => $this->resource['sanctionCounts']->bans,
-            'sitrike_count' => $this->resource['sanctionCounts']->strikes,
+            'sanction_count' => $this->resource['sanctionCount'],
             'recommendation' => $this->when($recommendation, [
                 'color' => $recommendation->color,
                 'message' => $recommendation->message

@@ -93,13 +93,9 @@ export default function Check({ movie, onLoading, onError }: RootProps) {
                     }</div>
                     <MovieCompany text={i18n.t("production")} companies={movieCheck.productions} />
                     <MovieCompany text={i18n.t("distributors")} companies={movieCheck.distributors} />
-                    {movieCheck.ban_count != null && movieCheck.ban_count > 0 && <>
-                        <div>{i18n.t('banCount')}</div>
-                        <div className="mt:text-destructive mt:font-medium">{movieCheck.ban_count}</div>
-                    </>}
-                    {movieCheck.sitrike_count != null && movieCheck.sitrike_count > 0 && <>
-                        <div>{i18n.t('strikeCount')}</div>
-                        <div className="mt:text-destructive mt:font-medium">{movieCheck.sitrike_count}</div>
+                    {movieCheck.sanction_count != null && movieCheck.sanction_count > 0 && <>
+                        <div>{i18n.t('sanctionCount')}</div>
+                        <div className="mt:text-destructive mt:font-medium">{movieCheck.sanction_count}</div>
                     </>}
                     {/* "Not needed" is noted per episode, so for a TV series it says nothing about the whole series */}
                     {movieCheck.segments_count !== null && !(movieCheck.type === MovieType.TV && movieCheck.segments_count === 0) && <>
