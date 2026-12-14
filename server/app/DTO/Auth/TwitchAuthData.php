@@ -12,6 +12,11 @@ readonly class TwitchAuthData
         public int $expiresAt,
     ) {}
 
+    /**
+     * Twitch tokens from the temporary token of the login of the old versions of the extension.
+     *
+     * @deprecated TODO(remove-legacy-extension-auth)
+     */
     public static function fromPayload(?array $payload): ?self
     {
         if (!$payload) return null;
@@ -32,15 +37,22 @@ readonly class TwitchAuthData
         );
     }
 
-    public static function fromSocialite(\Laravel\Socialite\Contracts\User $socialite): ?self
+    /**
+     * Twitch tokens of the login via Twitch.
+     * Without the lifetime the access token counts as expired and is refreshed at the first use.
+     */
+    public static function fromSocialite(\Laravel\Socialite\Contracts\User $socialite): self
     {
         return new self(
             accessToken: $socialite->token,
             refreshToken: $socialite->refreshToken,
-            expiresAt: $socialite->expiresIn ? Carbon::now()->addSeconds($socialite->expiresIn)->timestamp : null
+            expiresAt: $socialite->expiresIn ? Carbon::now()->addSeconds($socialite->expiresIn)->timestamp : 0
         );
     }
 
+    /**
+     * @deprecated Only for the temporary token of the login of the old versions of the extension. TODO(remove-legacy-extension-auth)
+     */
     public function toArray(): array
     {
         return [

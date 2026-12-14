@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\AuthProvider;
 use App\Enums\RoleId;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -68,6 +70,11 @@ class User extends Authenticatable
         return $this->password ?? '';
     }
 
+    /**
+     * Temporary tokens of the login of the old versions of the extension.
+     *
+     * @deprecated TODO(remove-legacy-extension-auth)
+     */
     public function tokens()
     {
         return $this->hasMany(ExpansionAuth::class);
@@ -76,6 +83,14 @@ class User extends Authenticatable
     public function providers()
     {
         return $this->hasMany(UserProvider::class);
+    }
+
+    /**
+     * The Twitch account of the user: the login and the Twitch tokens.
+     */
+    public function twitchProvider(): HasOne
+    {
+        return $this->hasOne(UserProvider::class)->where('provider', AuthProvider::TWITCH->value);
     }
 
     public function isAdmin(): bool

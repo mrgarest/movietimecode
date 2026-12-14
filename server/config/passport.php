@@ -67,6 +67,18 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | First Party Clients
+    |--------------------------------------------------------------------------
+    |
+    | IDs of own OAuth clients (the extension), separated by commas. They get
+    | the tokens without the consent screen.
+    |
+    */
+
+    'first_party_clients' => array_values(array_filter(array_map('trim', explode(',', (string) env('PASSPORT_FIRST_PARTY_CLIENTS', ''))))),
+
     'personal_access_client' => [
         'id' => env('PASSPORT_PERSONAL_ACCESS_CLIENT_ID'),
         'secret' => env('PASSPORT_PERSONAL_ACCESS_CLIENT_SECRET'),

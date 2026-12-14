@@ -21,24 +21,27 @@ import { getDeviceToken } from "@/utils/device";
 import { DateTime } from "luxon";
 import toast from "react-hot-toast";
 
+export interface SanctionFormMovie {
+    id?: number | null;
+    type: MovieType;
+    tmdb_id: number | null;
+    release_year: number | null;
+    title: string | null;
+    original_title: string;
+    poster_url: string | null;
+}
+
 interface RootProps {
+    movie?: SanctionFormMovie;
     onSuccess: () => void;
     onLoading: (b: boolean) => void;
 }
 
-export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps) {
+export default function MovieSanctionAddForm({ movie, onSuccess, onLoading }: RootProps) {
     const { t } = useTranslation();
     const { logout } = useUserStore();
     const [selectedMovieError, setSelectedMovieError] = useState<boolean>(false);
-    const [selectedMovie, setSelectedMovie] = useState<{
-        id?: number | null;
-        type: MovieType;
-        tmdb_id: number;
-        release_year: number | null;
-        title: string | null;
-        original_title: string;
-        poster_url: string | null;
-    } | undefined>(undefined);
+    const [selectedMovie, setSelectedMovie] = useState<SanctionFormMovie | undefined>(movie);
 
     const formSchema = z.object({
         username: z.string()
@@ -93,6 +96,11 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
             // A movie from the TMDB search that is not in the database yet is imported first
             let movieId = selectedMovie.id;
             if (!movieId) {
+                if (!selectedMovie.tmdb_id) {
+                    toast.error(t("movieNotFound"));
+                    onLoading(false);
+                    return;
+                }
                 const data = await fetchApi<MovieImportResponse>(`/api/v3/movies/tmdb/${selectedMovie.tmdb_id}/import?type=${selectedMovie.type}`, { method: "POST" });
                 movieId = data.id;
             }
@@ -118,6 +126,8 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
                 return;
             }
 
+            toast.error(t("somethingWentWrong"));
+            onLoading(false);
         } catch (e) {
             if (e instanceof ApiError) {
                 switch (e.error?.code) {
@@ -132,7 +142,12 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
                     case ErrorCode.DUPLICATE_ENTRY:
                         toast.error(t("haveAlreadyReceivedReportAboutUser"), { duration: 5000 });
                         break;
+                    default:
+                        toast.error(t("somethingWentWrong"));
+                        break;
                 }
+            } else {
+                toast.error(t("somethingWentWrong"));
             }
             onLoading(false);
         }
@@ -141,7 +156,7 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormItem>
+                {!movie && <FormItem>
                     <FormLabel>{t("selectMovie")}</FormLabel>
                     <FormControl>
                         {selectedMovie ? <div
@@ -151,7 +166,7 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
                                 src={selectedMovie.poster_url} />}
                             <div className="space-y-0.5">
                                 <div>
-                                    <span className="text-lg font-bold">{selectedMovie.title || selectedMovie.original_title}</span><span className="text-xs text-muted-foreground pt-1.5 pl-2">({selectedMovie.release_year})</span>
+                                    <span className="text-lg font-bold">{selectedMovie.title || selectedMovie.original_title}</span>{selectedMovie.release_year != null && <span className="text-xs text-muted-foreground pt-1.5 pl-2">({selectedMovie.release_year})</span>}
                                 </div>
                                 {selectedMovie.title != null && <div className="text-xs text-muted-foreground font-medium">{selectedMovie.original_title}</div>}
                             </div>
@@ -160,7 +175,7 @@ export default function MovieSanctionAddForm({ onSuccess, onLoading }: RootProps
                         </div> : <MovieSearch onSelected={handleMovieSelected} />}
                     </FormControl>
                     {selectedMovieError && <FormMessage>{t('youNeedSelectMovie')}</FormMessage>}
-                </FormItem>
+                </FormItem>}
 
                 <FormField
                     control={form.control}

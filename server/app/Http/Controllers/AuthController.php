@@ -37,19 +37,36 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         // Clear cookies
+        // TODO(remove-uat-cookie): the old long-lived token of the site, see bootstrap/app.php
         Cookie::queue(Cookie::forget('uat'));
         Cookie::queue(Cookie::forget('us'));
 
         return Redirect::to('/');
     }
 
+    /**
+     * Login of the old versions of the extension via Twitch.
+     *
+     * @deprecated The login of the old versions of the extension, before the OAuth login: the new login is /login.
+     * TODO(remove-legacy-extension-auth): delete when the versions before the OAuth login are no longer installed.
+     */
     public function extension()
     {
         return $this->authService->login(AuthService::TARGET_EXTENSION);
     }
 
-    public function server()
+    /**
+     * Login via Twitch, the same for the site and the extension.
+     */
+    public function login(Request $request)
     {
+        $redirect = $request->query('redirect');
+        if (is_string($redirect) && str_starts_with($redirect, '/') && !str_starts_with($redirect, '//') && !str_contains($redirect, '\\')) {
+            session(['auth_redirect' => $redirect]);
+        } else {
+            session()->forget('auth_redirect');
+        }
+
         return $this->authService->login(AuthService::TARGET_SERVER);
     }
 
@@ -57,8 +74,11 @@ class AuthController extends Controller
     {
         $data = $this->authService->callback();
 
-        if ($data->target === AuthService::TARGET_SERVER) {
-            return Redirect::to('/dashboard');
+        // TODO(remove-legacy-extension-auth): the check of the target goes away with the login of the old versions of the extension
+        if ($data->target === AuthService::TARGET_SERVER && $data->success) {
+            // Without a page to return to: the dashboard is only for admins, the others go to the home page
+            $default = Auth::user()?->isAdmin() ? '/dashboard' : '/';
+            return Redirect::to(session()->pull('auth_redirect', $default));
         }
         return view('auth', ['jsonPageData' => $data->toArray()]);
     }

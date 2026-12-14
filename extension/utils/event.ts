@@ -1,5 +1,5 @@
 import { eventApi } from "@/api/event";
-import { getDeviceToken } from "./user";
+import { account } from "./account";
 import { EventType } from "@/enums/event";
 
 /**
@@ -14,7 +14,7 @@ export const event = async (
 ) => {
   if (import.meta.env.DEV) return;
   try {
-    const deviceToken = await getDeviceToken();
+    const deviceToken = await account.deviceToken();
     await eventApi.send({
       device_token: deviceToken,
       type,

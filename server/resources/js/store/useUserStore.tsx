@@ -1,7 +1,6 @@
 import { ServerResponse } from '@/types/response';
 import { User } from '@/types/user';
 import { fetchApi } from '@/utils/fetch';
-import Cookies from 'js-cookie';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -30,11 +29,6 @@ export const useUserStore = create<UserState>()(
             setUser: (user) => set({ user }),
 
             checkAuth: async () => {
-                if (!Cookies.get('uat')) {
-                    set({ user: null, isInitialized: true });
-                    return;
-                }
-
                 try {
                     const data = await fetchApi<AuthUser>('/api/v3/user');
 
@@ -49,18 +43,17 @@ export const useUserStore = create<UserState>()(
                         });
                     } else {
                         set({ user: null, isInitialized: true });
-                        Cookies.remove('uat');
                     }
                 } catch {
                     set({ user: null, isInitialized: true });
                 }
             },
 
+            // The session is ended on the server
             logout: () => {
-                Cookies.remove('uat');
                 localStorage.removeItem('user');
                 set({ user: null });
-                window.location.href = "/";
+                window.location.href = "/logout";
             },
         }),
         {

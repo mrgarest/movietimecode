@@ -1,5 +1,6 @@
-import { User } from "@/types/user";
-import { getDeviceToken, getUser } from "@/utils/user";
+import { account } from "@/utils/account";
+import { getAuthorizedUser, login, logoutOldLogin } from "./auth";
+import { fetchServer } from "@/api/server";
 import { event } from "@/utils/event";
 import { EventType } from "@/enums/event";
 import { migrateRemovedActions, migrateSettings, settings } from "@/utils/settings";
@@ -13,7 +14,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await migrateSettings();
   // TODO(remove-obs-scene-migration): delete after 5.0.0 is widely installed, see migrateRemovedActions
   await migrateRemovedActions();
-  await getDeviceToken();
+  await account.deviceToken();
+  await logoutOldLogin();
   const installedAt = settings.get("installedAt");
   if (!installedAt) {
     await settings.set({ installedAt: Date.now() });
@@ -45,8 +47,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {
     case "fetchData":
       return fetchData(message, sendResponse);
+    case "login":
+      login()
+        .then(sendResponse)
+        .catch(() => sendResponse(false));
+      return true;
     case "goToTab":
-      goToTab(message);
+      goToTab(message, sender.tab);
       break;
     default:
       break;
@@ -95,7 +102,7 @@ const isApiUrl = (url: unknown): boolean => {
  * Opens a new tab with the extension and navigates to the specified section (hash).
  * @param message
  */
-const goToTab = (message: any) => {
+const goToTab = (message: any, from?: chrome.tabs.Tab) => {
   let url: string;
   if (message.url) {
     if (!isServerUrl(message.url)) return;
@@ -104,7 +111,10 @@ const goToTab = (message: any) => {
     url = chrome.runtime.getURL("index.html") + "#" + message.to;
   } else return;
 
-  chrome.tabs.create({ url: url });
+  // In the window of the tab the action came from: the window of the login may have been the last focused one
+  chrome.tabs
+    .create({ url, ...(from?.windowId !== undefined ? { windowId: from.windowId } : {}) })
+    .catch(() => chrome.tabs.create({ url }));
 };
 
 /**
@@ -127,30 +137,33 @@ const fetchData = (
     return false;
   }
   (async () => {
-    try {
-      const options = message.options ?? {};
+    const options = message.options ?? {};
 
-      options.headers = {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "Extension-Id": chrome.runtime.id as string,
-        ...options.headers,
+    /**
+     * Performs the request with the token of the user.
+     * @param force refresh the token before the request
+     */
+    const send = async (force: boolean = false) => {
+      const user = await getAuthorizedUser(force);
+      return {
+        user,
+        result: await fetchServer(message.url, {
+          method: options.method,
+          headers: options.headers,
+          body: options.body,
+          accessToken: user?.accessToken,
+        }),
       };
+    };
 
-      const user: User | undefined = await getUser();
-
-      if (user?.accessToken) {
-        options.headers["Authorization"] = `Bearer ${user.accessToken}`;
-      }
-
-      options.headers["Extension-Version"] = chrome.runtime.getManifest().version;
-
-      const response = await fetch(message.url, options);
-      const data = await response.json();
-      sendResponse(data);
-    } catch (error) {
-      sendResponse({ error: error });
+    let { user, result } = await send();
+    // The token was revoked or expired earlier than expected: one more try with a refreshed token
+    if (result.status === 401 && user?.refreshToken) {
+      ({ result } = await send(true));
     }
+
+    // No answer or not JSON: request() turns it into the CLIENT_RESPONSE_NOT_RECEIVED answer
+    sendResponse(result.data);
   })();
 
   return true;

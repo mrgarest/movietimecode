@@ -32,11 +32,6 @@ const targets: Record<string, Target> = {
         cssFileName: "assets/content.css",
         plugins: () => [react(), tailwindcss()],
     },
-    auth: {
-        input: "content/server/auth.ts",
-        name: "sa",
-        format: "iife",
-    },
     post: {
         input: "content/server/post-command.ts",
         name: "post-command",

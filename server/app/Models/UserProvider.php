@@ -13,9 +13,17 @@ class UserProvider extends Model
         'provider',
         'account_id',
         'name',
+        'access_token',
+        'refresh_token',
+        'token_expires_at',
         'expires_at',
         'created_at',
         'updated_at',
+    ];
+
+    protected $hidden = [
+        'access_token',
+        'refresh_token',
     ];
 
     protected $casts = [
@@ -23,6 +31,9 @@ class UserProvider extends Model
         'provider' => 'string',
         'account_id' => 'string',
         'name' => 'string',
+        'access_token' => 'encrypted',
+        'refresh_token' => 'encrypted',
+        'token_expires_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

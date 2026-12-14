@@ -14,8 +14,11 @@ import { Link } from "@inertiajs/react";
 import { formatYears, moviePath } from "@/utils/movie";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Flag } from "lucide-react";
 import { useState } from "react";
+import MovieSanctionAddForm from "@/components/movies/MovieSanctionAddForm";
+import { SpinnerFullScreen } from "@/components/ui/spinner";
+import toast from "react-hot-toast";
 
 interface Props {
     movie: MovieDetailResponse
@@ -24,6 +27,7 @@ interface Props {
 export default function MovieDetailPage({ movie }: Props) {
     const { i18n, t } = useTranslation();
     const { open: trailerOpen, openTrailer, closeTrailer } = useTrailerModal();
+    const [sanctionReportOpen, setSanctionReportOpen] = useState(false);
 
     if (!movie) return <NotFoundPage />;
 
@@ -41,9 +45,9 @@ export default function MovieDetailPage({ movie }: Props) {
         />
         <MovieJsonLd movie={movie} />
         <div className="space-y-6">
-            <div className="w-full max-w-4xl mx-auto px-4">
+            <div className="w-full max-w-228 mx-auto px-4">
                 <div className="flex flex-col md:flex-row gap-6">
-                    <div className="max-md:hidden relative max-w-76 min-w-76 rounded-xl border border-border/50 bg-secondary overflow-hidden">
+                    <div className="max-md:hidden relative max-w-80 min-w-80 rounded-xl border border-border/50 bg-secondary overflow-hidden">
                         <img
                             className="w-full h-full object-cover"
                             src={movie.poster_url || "/images/not_found_poster.webp"}
@@ -155,6 +159,14 @@ export default function MovieDetailPage({ movie }: Props) {
                                 </div>
                             </div>
                         </>}
+
+                        {/* TODO(sanction-report): the report of a sanction is hidden for now
+                        <div className="flex items-center gap-2">
+                            <ActionIconButton title={t('reportSanction')} onClick={() => setSanctionReportOpen(true)}>
+                                <Flag className="size-4" />
+                            </ActionIconButton>
+                        </div>
+                        */}
                     </div>
                 </div>
             </div>
@@ -181,11 +193,79 @@ export default function MovieDetailPage({ movie }: Props) {
             </div>
         </div>
 
+        {/* TODO(sanction-report): see the button above
+        <SanctionReportDialog movie={movie} open={sanctionReportOpen} onOpenChange={setSanctionReportOpen} />
+        */}
+
         {movie.trailer && <TrailerModal
             youtubeId={movie.trailer}
             open={trailerOpen}
             onClose={closeTrailer}
         />}
+    </>);
+};
+
+/**
+ * Round icon button of the movie actions row.
+ * @param title
+ * @param onClick
+ * @param children - icon
+ */
+const ActionIconButton = ({ title, onClick, children }: { title: string, onClick: () => void, children: React.ReactNode }) => (
+    <button
+        type="button"
+        title={title}
+        aria-label={title}
+        onClick={onClick}
+        className="flex items-center justify-center size-9 rounded-full border border-border bg-secondary text-secondary-foreground select-none cursor-pointer duration-300 hover:opacity-60">
+        {children}
+    </button>
+);
+
+/**
+ * Dialog for reporting a sanction a streamer received for this movie.
+ * @param movie - the movie the sanction is reported for
+ * @param open - whether the dialog is open
+ * @param onOpenChange - opens or closes the dialog
+ */
+const SanctionReportDialog = ({
+    movie,
+    open,
+    onOpenChange
+}: {
+    movie: MovieDetailResponse,
+    open: boolean,
+    onOpenChange: (open: boolean) => void
+}) => {
+    const { t } = useTranslation();
+    const [isLoading, setLoading] = useState(false);
+
+    return (<>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                    <DialogTitle>{t('reportSanction')}</DialogTitle>
+                </DialogHeader>
+                <MovieSanctionAddForm
+                    movie={{
+                        id: movie.id,
+                        type: movie.type,
+                        tmdb_id: movie.tmdb_id,
+                        release_year: movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : null,
+                        title: movie.title,
+                        original_title: movie.original_title,
+                        poster_url: movie.poster_url,
+                    }}
+                    onSuccess={() => {
+                        onOpenChange(false);
+                        toast.success(t('sanctionReportSent'), { duration: 5000 });
+                    }}
+                    onLoading={setLoading} />
+                <div className="text-xs text-muted-foreground leading-normal">{t('sanctionReportModerationNote')}</div>
+            </DialogContent>
+        </Dialog>
+
+        {isLoading && <SpinnerFullScreen />}
     </>);
 };
 

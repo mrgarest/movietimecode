@@ -5,6 +5,7 @@ use App\Exceptions\ApiExceptionHandler;
 use App\Http\Middleware\CheckDeactivated;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SiteOnly;
 use App\Http\Resources\ErrorResource;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Application;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Inertia\Inertia;
 use Laravel\Passport\Exceptions\AuthenticationException;
+use Laravel\Passport\Http\Middleware\CreateFreshApiToken;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,13 +24,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        // TODO(remove-uat-cookie): the old long-lived token of the site in a cookie readable by JS; the site now uses the session
         $middleware->encryptCookies(except: ['uat']);
+        $middleware->redirectGuestsTo(fn(Request $request) => route('login', ['redirect' => $request->getRequestUri()]));
         $middleware->alias([
             'not_deactivated' => CheckDeactivated::class,
             'check_role' => CheckRole::class,
+            'site_only' => SiteOnly::class,
         ]);
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            CreateFreshApiToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

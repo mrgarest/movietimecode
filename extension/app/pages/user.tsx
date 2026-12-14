@@ -1,49 +1,34 @@
 import { Button } from "@/app/components/ui/button";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { User } from "@/types/user";
-import { getUser, login, logout } from "@/utils/user";
+import { account } from "@/utils/account";
 import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { Spinner } from "@/app/components/ui/spinner";
 
 export default function UserPage() {
     const [user, setUser] = useState<User | null>(null);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-    useEffect(() => {
-        return () => {
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-            }
-        };
-    }, []);
-
+    const [isLoggingIn, setLoggingIn] = useState<boolean>(false);
+    const [isLoginFailed, setLoginFailed] = useState<boolean>(false);
+    /**
+     * Logs in via the site: the window closes by itself if the user is already logged in there.
+     */
     const handleLogIn = async () => {
-        login();
-
-        if (intervalRef.current) {
-            clearInterval(intervalRef.current);
+        setLoggingIn(true);
+        setLoginFailed(false);
+        try {
+            const user = await account.login() ? await account.get() : undefined;
+            if (user) setUser(user);
+            else setLoginFailed(true);
+        } catch {
+            setLoginFailed(true);
+        } finally {
+            setLoggingIn(false);
         }
-
-        let count: number = 0;
-        intervalRef.current = setInterval(async () => {
-            const user: User | undefined = await getUser();
-            if (user) {
-                setUser(user);
-                if (intervalRef.current) {
-                    clearInterval(intervalRef.current);
-                }
-                return;
-            }
-            count++;
-            if (count >= 50 && intervalRef.current) {
-                clearInterval(intervalRef.current);
-                intervalRef.current = null;
-            }
-        }, 5000);
     };
 
     const handleLogOut = async () => {
-        await logout();
+        await account.logout();
         setUser(null);
     };
 
@@ -53,7 +38,7 @@ export default function UserPage() {
          */
         const init = async () => {
             try {
-                const user: User | undefined = await getUser();
+                const user: User | undefined = await account.get();
                 if (!user) {
                     return;
                 }
@@ -81,7 +66,9 @@ export default function UserPage() {
                 }} />}
             </div>
 
-            {user == null && <div><Button onClick={handleLogIn}><svg xmlns="http://www.w3.org/2000/svg" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 24 24" width="24" height="24"><g id="Layer_1-2"><path fill="currentColor" d="M6,0L1.714,4.286v15.429h5.143V24l4.286-4.286h3.429L22.286,12V0H6z M20.571,11.143l-3.429,3.429h-3.429l-3,3v-3H6.857     V1.714h13.714V11.143z" /><rect fill="currentColor" x="16.286" y="4.714" width="1.714" height="5.143" /><rect x="11.571" fill="currentColor" y="4.714" width="1.714" height="5.143" /></g></svg>{i18n.t("logInTwitch")}</Button></div>}
+            {user == null && <div className="space-y-3"><Button disabled={isLoggingIn} onClick={handleLogIn}>{isLoggingIn ? <Spinner /> : <svg xmlns="http://www.w3.org/2000/svg" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 24 24" width="24" height="24"><g id="Layer_1-2"><path fill="currentColor" d="M6,0L1.714,4.286v15.429h5.143V24l4.286-4.286h3.429L22.286,12V0H6z M20.571,11.143l-3.429,3.429h-3.429l-3,3v-3H6.857     V1.714h13.714V11.143z" /><rect fill="currentColor" x="16.286" y="4.714" width="1.714" height="5.143" /><rect x="11.571" fill="currentColor" y="4.714" width="1.714" height="5.143" /></g></svg>}{i18n.t(isLoggingIn ? "loggingIn" : "logInTwitch")}</Button>
+                {isLoginFailed && !isLoggingIn && <p className="text-sm text-destructive">{i18n.t("loginFailed")}</p>}
+            </div>}
 
             {user != null && <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">

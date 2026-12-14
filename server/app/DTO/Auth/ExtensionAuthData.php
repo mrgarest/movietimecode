@@ -7,6 +7,9 @@ use App\Models\User;
 use Carbon\Carbon;
 use Laravel\Passport\PersonalAccessTokenResult;
 
+/**
+ * @deprecated The login of the old versions of the extension, before the OAuth login. TODO(remove-legacy-extension-auth)
+ */
 readonly class ExtensionAuthData
 {
     public function __construct(

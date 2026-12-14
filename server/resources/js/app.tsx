@@ -4,6 +4,7 @@ import { hydrateRoot } from 'react-dom/client'
 import { createInertiaApp } from '@inertiajs/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ReactGA from 'react-ga4'
+import Cookies from 'js-cookie'
 import MainLayout from './layouts/MainLayout'
 import DashboardLayout from './layouts/DashboardLayout'
 
@@ -33,6 +34,10 @@ createInertiaApp({
     },
     setup({ el, App, props }) {
         if (gaId) ReactGA.initialize(gaId)
+
+        // TODO(remove-uat-cookie): the old long-lived token readable by JS; the site now uses the session.
+        // Delete when the cookies of the old login have expired (30 days after the release)
+        Cookies.remove('uat')
 
         hydrateRoot(el,
             <QueryClientProvider client={queryClient}>

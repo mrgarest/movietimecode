@@ -5,7 +5,9 @@ import { ChatbotCommand } from "@/types/chatbot";
 import { User } from "@/types/user";
 import { secondsToTime } from "@/utils/format";
 import { settings } from "@/utils/settings";
-import { isStreamLive, isTwitchTokenExpires, refreshTwitchToken } from "@/utils/twitch";
+import { twitch } from "@/utils/twitch";
+import { twitchApi } from "@/api/twitch";
+import { ErrorCode } from "@/enums/error-code";
 import type { PlayerDriver } from "@/types/player";
 import { ChatbotReason, debug, DebugState } from "../debug/store";
 
@@ -18,8 +20,8 @@ export interface ChatbotMovie {
     year?: number;
 }
 
-// After a failed token refresh, the next attempt is allowed in an hour
-const TOKEN_REFRESH_RETRY_MS = 60 * 60 * 1000;
+// After a failed attempt to get the Twitch token, the next one is allowed in an hour
+const TWITCH_TOKEN_RETRY_MS = 60 * 60 * 1000;
 
 export type Chatbot = ReturnType<typeof createChatbot>;
 
@@ -36,7 +38,7 @@ export const createChatbot = ({ user, movie, player, getTime }: {
     let client: ChatClient | undefined;
     let isConnected = false;
     let isStreamLiveNow: boolean | undefined;
-    let isRefreshingToken = false;
+    let isTwitchTokenBlocked = false;
     // Stopped by the chat command until the page is reloaded
     let isStopped = false;
 
@@ -131,32 +133,16 @@ export const createChatbot = ({ user, movie, player, getTime }: {
         }
         if (isStopped || isConnected) return;
         if (checkStreamLive && isStreamLiveNow == false) return;
-        if (!user?.twitch?.accessToken || !user?.twitch?.refreshToken) {
+        if (!user) {
             setStatus("error", "noTwitch");
             debug.warn("chatbot", "chatNoTwitch");
             return;
         }
+        if (isTwitchTokenBlocked) return;
         setStatus("connecting");
 
-        if (isTwitchTokenExpires(user)) {
-            if (isRefreshingToken) return;
-            isRefreshingToken = true;
-            const token = await refreshTwitchToken(user);
-            if (!token) {
-                setTimeout(() => {
-                    isRefreshingToken = false;
-                }, TOKEN_REFRESH_RETRY_MS);
-                setStatus("error", "tokenFailed");
-                debug.error("chatbot", "chatTokenFailed");
-                return;
-            }
-            isRefreshingToken = false;
-            debug.info("chatbot", "chatTokenRefreshed");
-            user.twitch = token;
-        }
-
         if (checkStreamLive) {
-            isStreamLiveNow = await isStreamLive(user);
+            isStreamLiveNow = await twitch.isStreamLive();
             if (!isStreamLiveNow) {
                 setStatus("off", "streamOffline");
                 debug.info("chatbot", "chatStreamOffline");
@@ -164,9 +150,29 @@ export const createChatbot = ({ user, movie, player, getTime }: {
             }
         }
 
+        // The token is taken right before the connection and kept only in memory: the server refreshes it itself
+        isTwitchTokenBlocked = true;
+        const token = await twitchApi.token();
+        if (!token.success) {
+            if (token.error?.code !== ErrorCode.CLIENT_RESPONSE_NOT_RECEIVED && token.error?.status === 404) {
+                // The server has no Twitch tokens of the user: they log in again
+                isTwitchTokenBlocked = false;
+                setStatus("error", "noTwitch");
+                debug.warn("chatbot", "chatNoTwitch");
+                return;
+            }
+            setTimeout(() => {
+                isTwitchTokenBlocked = false;
+            }, TWITCH_TOKEN_RETRY_MS);
+            setStatus("error", "twitchTokenFailed");
+            debug.error("chatbot", "twitchTokenFailed");
+            return;
+        }
+        isTwitchTokenBlocked = false;
+
         client = new ChatClient({
             username: user.username,
-            accessToken: user.twitch.accessToken!,
+            accessToken: token.access_token,
         });
         if (!await client.connect()) {
             setStatus("error", "connectFailed");

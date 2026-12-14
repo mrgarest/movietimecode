@@ -14,7 +14,7 @@ import { Label } from "@/app/components/ui/label";
 import { MovieSearchItem } from "@/types/movie";
 import { MovieType } from "@/enums/movie";
 import { ErrorCode } from "@/enums/error-code";
-import { logout } from "@/utils/user";
+import { account } from "@/utils/account";
 import i18n from "@/lib/i18n";
 import { buildPayload, emptyFormValues, emptySegment, formSchema, FormValues, toFormValues } from "./form";
 import { requiredClassifications, syncSelected } from "./classification";
@@ -99,7 +99,7 @@ export default function TimecodeEditor({ target, onChangeEpisode, onDirtyChange,
         switch (code) {
             case ErrorCode.ACCESS_TOKEN_INVALID:
             case ErrorCode.PERMISSION_DENIED:
-                await logout();
+                await account.logout();
                 onMessage(i18n.t("accessErrorPleaseTryAgain"));
                 return true;
             case ErrorCode.USER_DEACTIVATED:

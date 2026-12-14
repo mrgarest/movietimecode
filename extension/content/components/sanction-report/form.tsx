@@ -8,7 +8,7 @@ import { MovieSearchItem } from "@/types/movie";
 import { SanctionReason } from "@/enums/sanction";
 import { ErrorCode } from "@/enums/error-code";
 import { movieApi } from "@/api/movie";
-import { getDeviceToken } from "@/utils/user";
+import { account } from "@/utils/account";
 import i18n from "@/lib/i18n";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
 import { Button } from "../ui/button";
@@ -70,7 +70,7 @@ export default function SanctionReportForm({ movie, onChangeMovie, onSuccess, on
             const comment = values.comment?.trim();
             const response = await movieApi.reportSanction({
                 movie_id: movieId,
-                device_token: await getDeviceToken(),
+                device_token: await account.deviceToken(),
                 username: values.username.trim(),
                 occurred_at: values.occurred_at,
                 reason: Number(values.reason),

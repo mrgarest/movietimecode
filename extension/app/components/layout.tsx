@@ -5,7 +5,7 @@ import { Aperture, BotMessageSquare, ClockFading, Command, HardDriveDownload, Lu
 import { Footer } from "./footer";
 import i18n from "@/lib/i18n";
 import { settings } from "@/utils/settings";
-import { getUser } from "@/utils/user";
+import { account } from "@/utils/account";
 
 const navItems: { ico?: LucideIcon; svg?: ReactNode; to: string; text: string; authOnly?: boolean; }[] = [
     {
@@ -57,7 +57,7 @@ export const SideNavLayout = () => {
 
     // Sections that need an account are shown only while the user is logged in
     useEffect(() => {
-        const refresh = () => getUser().then((user) => setLoggedIn(!!user));
+        const refresh = () => account.get().then((user) => setLoggedIn(!!user));
         refresh();
         return settings.onChange("user", refresh);
     }, []);

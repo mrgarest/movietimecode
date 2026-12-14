@@ -8,14 +8,15 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::controller(AuthController::class)->group(function () {
-    Route::get('/login/server', 'server');
+    Route::get('/login', 'login')->name('login');
+    // TODO(remove-legacy-extension-auth): the login of the old versions of the extension, before the OAuth login
     Route::get('/login/extension', 'extension');
     Route::get('/auth/callback', 'callback');
     Route::get('/logout', 'logout');
 });
 
 // Public routes
-Route::get('/', [HomeController::class, 'index'])->name('login');
+Route::get('/', [HomeController::class, 'index']);
 Route::get('/faq', fn() => Inertia::render('faq'));
 Route::get('/privacy', fn() => Inertia::render('privacy'));
 Route::get('/timecodes', [MovieController::class, 'withTimecodes']);

@@ -54,13 +54,9 @@ export const fetchApi = async <T>(
         headers["Content-Type"] = "application/json";
     }
 
-    const accessToken = Cookies.get("uat");
-    if (accessToken) {
-        headers["Authorization"] = `Bearer ${accessToken}`;
-    }
-
+    // The user is authenticated by the HttpOnly cookie of Passport, which needs the CSRF token in every request
     const xsrfToken = Cookies.get("XSRF-TOKEN");
-    if (xsrfToken && !isGet) {
+    if (xsrfToken) {
         headers["X-XSRF-TOKEN"] = decodeURIComponent(xsrfToken);
     }
 

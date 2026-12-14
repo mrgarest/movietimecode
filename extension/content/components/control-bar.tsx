@@ -7,13 +7,13 @@ import { runAfterRateDialog } from "./rate-dialog";
 import { movieApi } from "@/api/movie";
 import { User } from "@/types/user";
 import { goToTab } from "@/utils/navigation";
-import { getUser, login } from "@/utils/user";
+import { account } from "@/utils/account";
 import { renderMovieCheckDialog } from "./movie-check/dialog";
 import { renderSanctionReportDialog } from "./sanction-report/dialog";
 import i18n from "@/lib/i18n";
 import { ErrorCode } from '@/enums/error-code';
 import { TimecodeSegment } from '@/types/timecode';
-import { updateTwitchContentClassification } from '@/utils/twitch';
+import { twitch } from '@/utils/twitch';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { toggleDebugConsole, useDebugMode } from '../debug/console';
@@ -62,7 +62,7 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
 
                 // Handles the removal of content classification
                 if (contentClassifications.length > 0) {
-                    updateTwitchContentClassification({
+                    twitch.updateContentClassification({
                         ids: contentClassifications,
                         enabled: false
                     });
@@ -129,7 +129,7 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
 
         // Handles the addition of content classification
         if (data.contentClassifications.length == 0) return;
-        const result = await updateTwitchContentClassification({
+        const result = await twitch.updateContentClassification({
             ids: data.contentClassifications,
             enabled: true
         });
@@ -165,18 +165,25 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
 
     /**
      * Opens the timecode editor if the user is authorized.
-     * If the user is not authorized, a dialog window appears with a suggestion to log in.
+     * If the user is not authorized, a dialog window appears with a suggestion to log in.After the login the editor opens by itself.
      */
     const handleTimecodeEditor = async () => {
-        const user: User | undefined = await getUser();
-
-        if (user?.accessToken) {
+        /**
+         * Opens the editor with the search of the current movie.
+         */
+        const openEditor = () => {
             const params = new URLSearchParams();
             params.set("q", movie.title);
             if (movie.year != null) {
                 params.set("y", String(movie.year));
             }
             goToTab({ to: `/timecode?${params.toString()}` });
+        };
+
+        const user: User | undefined = await account.get();
+
+        if (user?.accessToken) {
+            openEditor();
             return;
         }
         renderQuestionDialog({
@@ -190,7 +197,12 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
                 {
                     text: i18n.t("login"),
                     style: "primary",
-                    onClick: () => login()
+                    loadingText: i18n.t("loggingIn"),
+                    errorText: i18n.t("loginFailed"),
+                    onClick: async () => {
+                        if (!await account.login()) return false;
+                        openEditor();
+                    }
                 }
             ]
         });

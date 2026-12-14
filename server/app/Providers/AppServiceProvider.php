@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Enums\TokenScope;
 use App\Exceptions\ApiException;
 use App\Helpers\RequestManager;
-use App\Services\AuthService;
+use App\Models\Passport\Client;
+use Carbon\CarbonInterval;
 use Illuminate\Http\Request;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,9 +34,12 @@ class AppServiceProvider extends ServiceProvider
             });
         });
 
-        Passport::tokensCan([
-            AuthService::TARGET_EXTENSION => 'Permission to use extension API',
-            AuthService::TARGET_SERVER => 'Permission to use server API',
-        ]);
+        Passport::tokensExpireIn(CarbonInterval::hour());
+        Passport::refreshTokensExpireIn(CarbonInterval::months(3));
+        Passport::useClientModel(Client::class);
+        Passport::authorizationView('oauth.authorize');
+
+        // The descriptions are shown on the consent page of the login (translated in lang/*.json)
+        Passport::tokensCan(TokenScope::descriptions());
     }
 }

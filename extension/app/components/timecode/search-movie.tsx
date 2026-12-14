@@ -1,7 +1,7 @@
 import { movieApi } from "@/api/movie";
 import { useEffect, useState } from "react";
 import { MovieSearchResponse, MovieSearchItem } from "@/types/movie";
-import { logout } from "@/utils/user";
+import { account } from "@/utils/account";
 import i18n from "@/lib/i18n";
 import { formatYears } from "@/utils/movie";
 import { MovieTypeIcon } from "@/app/components/timecode/movie-type-icon";
@@ -58,7 +58,7 @@ export default function SearchMoviePage({ query, year = null, movieId = null, on
             } else switch (response.error?.code) {
                 case 'ACCESS_TOKEN_INVALID':
                 case 'USER_NOT_FOUND':
-                    await logout();
+                    await account.logout();
                     onMessage(i18n.t("accessErrorPleaseTryAgain"));
                     break;
                 case 'USER_DEACTIVATED':

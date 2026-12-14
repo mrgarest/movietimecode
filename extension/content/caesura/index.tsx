@@ -2,7 +2,7 @@ import "../content.css";
 import { createRoot } from "react-dom/client";
 import { ControlBar } from "../components/control-bar";
 import { setHeaderFonts, waitForDOMContentLoaded } from "@/utils/page";
-import { getUser } from "@/utils/user";
+import { account } from "@/utils/account";
 import { getSiteDriver } from "../sites/driver";
 import { settings } from "@/utils/settings";
 import { createObsConnection } from "./obs";
@@ -75,7 +75,7 @@ const WATCHED_SETTINGS = [
     const obs = createObsConnection();
     const censorship = createCensorship({ player, obs });
     const chatbot = createChatbot({
-        user: await getUser(),
+        user: await account.get(),
         movie,
         player,
         getTime: () => currentTime,

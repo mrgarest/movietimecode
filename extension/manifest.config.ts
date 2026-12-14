@@ -3,7 +3,9 @@ import pkg from "./package.json";
 import { SITE_DOMAINS } from "./content/sites/domains";
 
 // Sites with players where the content script works, with their subdomains
-const sitePatterns = Object.values(SITE_DOMAINS).map((domain) => `*://*.${domain}/*`);
+const sitePatterns = Object.values(SITE_DOMAINS).map(
+  (domain) => `*://*.${domain}/*`,
+);
 
 // Domain of the address with its subdomains, for match patterns: *://*.example.com
 const hostOf = (url: string) => `*://*.${new URL(url).hostname}`;
@@ -13,9 +15,14 @@ const icon = (size: number) => `/icons/${size}.png`;
 /**
  * Manifest of the extension.
  */
-export default function getManifest(env: Record<string, string>, isDev: boolean) {
+export default function getManifest(
+  env: Record<string, string>,
+  isDev: boolean,
+) {
   const siteHost = hostOf(env.VITE_APP_SITE);
-  const serverPatterns = [...new Set([siteHost, hostOf(env.VITE_APP_API)])].map((host) => `${host}/*`);
+  const serverPatterns = [...new Set([siteHost, hostOf(env.VITE_APP_API)])].map(
+    (host) => `${host}/*`,
+  );
   return {
     name: "__MSG_appName__",
     description: "__MSG_appDesc__",
@@ -51,18 +58,7 @@ export default function getManifest(env: Record<string, string>, isDev: boolean)
         run_at: "document_start",
       },
       {
-        matches: [
-          `${siteHost}/auth/callback*`,
-          ...(isDev ? ["*://localhost/auth/callback*"] : []),
-        ],
-        js: ["assets/sa.js"],
-        run_at: "document_start",
-      },
-      {
-        matches: [
-          `${siteHost}/*`,
-          ...(isDev ? ["*://localhost/*"] : []),
-        ],
+        matches: [`${siteHost}/*`, ...(isDev ? ["*://localhost/*"] : [])],
         js: ["assets/post-command.js"],
         run_at: "document_start",
       },
@@ -77,6 +73,6 @@ export default function getManifest(env: Record<string, string>, isDev: boolean)
       service_worker: "assets/background.js",
       type: "module",
     },
-    permissions: ["storage"],
+    permissions: ["storage", "identity"],
   } as Manifest.WebExtensionManifest;
 }

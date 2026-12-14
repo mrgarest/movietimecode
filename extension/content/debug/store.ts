@@ -23,7 +23,7 @@ export interface DebugEntry {
 export type ObsErrorKey = "missingData" | "connectFailed" | "noSources" | "lost" | "other";
 
 /** Chat bot disconnect reason. */
-export type ChatbotReason = "disabled" | "stopped" | "noTwitch" | "tokenFailed" | "streamOffline" | "connectFailed" | "closed" | "error";
+export type ChatbotReason = "disabled" | "stopped" | "noTwitch" | "twitchTokenFailed" | "streamOffline" | "connectFailed" | "closed" | "error";
 
 /**
  * State of the modules shown in the debug console.

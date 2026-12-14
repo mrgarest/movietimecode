@@ -7,6 +7,7 @@ use App\DTO\Auth\ExtensionAuthData;
 use App\DTO\Auth\TwitchAuthData;
 use App\Enums\AuthProvider;
 use App\Enums\RoleId;
+use App\Enums\TokenScope;
 use App\Exceptions\ApiException;
 use App\Models\ExpansionAuth;
 use App\Models\User;
@@ -14,7 +15,6 @@ use App\Models\UserProvider;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -23,6 +23,11 @@ use Laravel\Socialite\Two\TwitchProvider;
 
 class AuthService
 {
+    public function __construct(
+        protected TwitchService $twitchService
+    ) {}
+
+    /** @deprecated Needed only while the old versions of the extension log in via the same callback. TODO(remove-legacy-extension-auth) */
     public const SESSION_TARGET_KEY = 'login_target';
     public const TARGET_EXTENSION = 'extension';
     public const TARGET_SERVER = 'server';
@@ -35,13 +40,13 @@ class AuthService
      */
     public function login(string $target): RedirectResponse
     {
+        // TODO(remove-legacy-extension-auth): the target is needed only while the old versions of the extension log in here
         session([self::SESSION_TARGET_KEY => $target]);
 
         /** @var TwitchProvider $driver */
         $driver = Socialite::driver(AuthProvider::TWITCH->value);
 
-        $scopes = ['user:read:email'];
-        if ($target === self::TARGET_EXTENSION) $scopes = array_merge($scopes, ['chat:edit', 'chat:read', 'channel:manage:broadcast']);
+        $scopes = ['user:read:email', 'chat:edit', 'chat:read', 'channel:manage:broadcast'];
 
         return $driver->scopes($scopes)->redirect();
     }
@@ -54,6 +59,7 @@ class AuthService
     public function callback(): CallbackAuthData
     {
         $provider = AuthProvider::TWITCH;
+        // TODO(remove-legacy-extension-auth): see SESSION_TARGET_KEY
         $target = session()->pull(self::SESSION_TARGET_KEY, null);
 
         try {
@@ -68,7 +74,7 @@ class AuthService
         }
 
         try {
-            return DB::transaction(function () use ($socialite, $provider, $target) {
+            $data = DB::transaction(function () use ($socialite, $provider, $target) {
                 $userProvider = UserProvider::with(['user' => fn($q) => $q->withTrashed()])
                     ->provider($provider)
                     ->accountId($socialite->id)
@@ -100,7 +106,9 @@ class AuthService
                         'last_login_at' => Carbon::now()
                     ]);
 
-                    $userProvider->update(['name' => $socialite->name]);
+                    $userProvider->update([
+                        'name' => $socialite->name,
+                    ]);
                 } else {
                     // Create a new user if not previously registered
                     $user = User::create([
@@ -121,6 +129,7 @@ class AuthService
 
                 switch ($target) {
                     case self::TARGET_EXTENSION:
+                        // TODO(remove-legacy-extension-auth): the login of the old versions of the extension
                         // Extension login uses temporary tokens
                         $token = Str::random(64);
                         ExpansionAuth::create([
@@ -131,11 +140,13 @@ class AuthService
                             ],
                             'expires_at' => Carbon::now()->addMinutes(5),
                         ]);
+                        // The login of old versions of the extension also logs in on the site
+                        Auth::login($user, true);
                         break;
                     case self::TARGET_SERVER:
-                        // Server login uses long-lived Access Tokens
-                        $token = $user->createToken('Server', [self::TARGET_SERVER])->accessToken;
-                        Cookie::queue('uat', $token, 43200, '/', null, false, false);
+                        // The site uses the session (HttpOnly cookie); requests of the site to the API
+                        // are authenticated by the cookie of Passport (CreateFreshApiToken)
+                        $token = null;
                         Auth::login($user, true);
                         break;
                     default:
@@ -153,6 +164,10 @@ class AuthService
                     token: $token
                 );
             });
+
+            if ($data->success) $this->saveTwitchTokens($provider, $socialite);
+
+            return $data;
         } catch (\Throwable $ex) {
             Log::error("transaction error: " . $ex->getMessage());
             return new CallbackAuthData(
@@ -164,7 +179,21 @@ class AuthService
     }
 
     /**
+     * Keeps the Twitch tokens of the login on the server (encrypted), for the Twitch features.
+     */
+    protected function saveTwitchTokens(AuthProvider $provider, \Laravel\Socialite\Contracts\User $socialite): void
+    {
+        $userProvider = UserProvider::provider($provider)->accountId($socialite->id)->first();
+        if (!$userProvider) return;
+
+        $this->twitchService->saveTokens($userProvider, TwitchAuthData::fromSocialite($socialite));
+    }
+
+    /**
      * Exchange a temporary extension token for a permanent Access Token and user data.
+     *
+     * @deprecated The login of the old versions of the extension, before the OAuth login.
+     * TODO(remove-legacy-extension-auth): delete when they are no longer installed.
      *
      * @param int $id
      * @param string $token
@@ -184,7 +213,7 @@ class AuthService
 
         ExpansionAuth::userId($user->id)->delete();
 
-        $tokenResult = $user->createToken('Extension', [self::TARGET_EXTENSION]);
+        $tokenResult = $user->createToken('Extension', [TokenScope::EXTENSION->value]);
 
         return ExtensionAuthData::fromModel($user, $tokenResult, $twitch);
     }

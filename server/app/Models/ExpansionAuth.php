@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Prunable;
 
+/**
+ * Temporary token of the login of the old versions of the extension.
+ *
+ * @deprecated The login of the old versions of the extension, before the OAuth login.
+ * TODO(remove-legacy-extension-auth): delete with the table when they are no longer installed.
+ */
 class ExpansionAuth extends Model
 {
     use Prunable;

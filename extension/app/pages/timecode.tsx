@@ -8,7 +8,7 @@ import { MovieSearchItem } from "@/types/movie";
 import { MovieType } from "@/enums/movie";
 import { movieApi } from "@/api/movie";
 import { Footer } from "@/app/components/footer";
-import { getUser, login } from "@/utils/user";
+import { account } from "@/utils/account";
 import i18n from "@/lib/i18n";
 import TimecodeEditor, { EditorEpisode, EditorTarget } from "@/app/components/timecode/editor";
 import SearchMoviePage from "@/app/components/timecode/search-movie";
@@ -90,45 +90,54 @@ export default function TimecodePage() {
         setStepLoading(false);
     };
 
+    /**
+     * Checks authorization and opens the first step.
+     */
+    const init = async () => {
+        try {
+            if (!await account.get()) return;
+
+            if (!timecodeId) {
+                setStep("search");
+                return;
+            }
+
+            // A timecode of a TV series opens with the choice of the episode, if asked
+            if (selectEpisodeParam) {
+                const timecode = await queryClient.query(timecodeEditorQuery(timecodeId));
+                if (timecode.success && timecode.type === MovieType.TV) {
+                    await openEpisodeStep({
+                        movie: headerFromTimecode(timecode),
+                        movieId: timecode.movie_id,
+                        season: timecode.season,
+                        episode: timecode.episode,
+                    });
+                    return;
+                }
+            }
+            openEditor({ type: "existing", timecodeId });
+        } catch (e) {
+            if (import.meta.env.DEV) console.error(e);
+        } finally {
+            setHideContent(false);
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
         // Removes parameters from URL
         window.history.replaceState(null, "", window.location.href.split("?")[0]);
-
-        /**
-         * Checks authorization and opens the first step.
-         */
-        const init = async () => {
-            try {
-                if (!await getUser()) return;
-
-                if (!timecodeId) {
-                    setStep("search");
-                    return;
-                }
-
-                // A timecode of a TV series opens with the choice of the episode, if asked
-                if (selectEpisodeParam) {
-                    const timecode = await queryClient.query(timecodeEditorQuery(timecodeId));
-                    if (timecode.success && timecode.type === MovieType.TV) {
-                        await openEpisodeStep({
-                            movie: headerFromTimecode(timecode),
-                            movieId: timecode.movie_id,
-                            season: timecode.season,
-                            episode: timecode.episode,
-                        });
-                        return;
-                    }
-                }
-                openEditor({ type: "existing", timecodeId });
-            } catch (e) {
-                if (import.meta.env.DEV) console.error(e);
-            } finally {
-                setHideContent(false);
-                setLoading(false);
-            }
-        };
         init();
     }, []);
+
+    /**
+     * Logs in via the site and goes on with the editor.
+     */
+    const handleLogIn = async () => {
+        if (!await account.login()) return;
+        setLoading(true);
+        await init();
+    };
 
     /**
      * The movie chosen in the search: a TV series goes to the choice of the episode, a movie to the editor.
@@ -207,7 +216,7 @@ export default function TimecodePage() {
                 {step == "auth" && <div className="space-y-4 text-center">
                     <div className="text-2xl text-foreground font-bold">{i18n.t("authorizationRequired")}</div>
                     <div className="text-base text-foreground">{i18n.t("authorizationRequiredDescription")}</div>
-                    <Button onClick={() => login()}>{i18n.t("login")}</Button>
+                    <Button onClick={handleLogIn}>{i18n.t("login")}</Button>
                 </div>}
                 {step == "search" && query && <SearchMoviePage
                     query={query}

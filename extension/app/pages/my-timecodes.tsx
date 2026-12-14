@@ -11,7 +11,7 @@ import { ErrorCode } from "@/enums/error-code";
 import { timecodeApi } from "@/api/timecode";
 import { goToTab } from "@/utils/navigation";
 import { settings } from "@/utils/settings";
-import { getUser, logout } from "@/utils/user";
+import { account } from "@/utils/account";
 import i18n from "@/lib/i18n";
 
 const PAGE_SIZE = 20;
@@ -26,7 +26,7 @@ export default function MyTimecodesPage() {
 
     // Leave the page as soon as the user logs out (here or in another tab)
     useEffect(() => {
-        const refresh = () => getUser().then((user) => setUserId(user?.id ?? null));
+        const refresh = () => account.get().then((user) => setUserId(user?.id ?? null));
         refresh();
         return settings.onChange("user", refresh);
     }, []);
@@ -45,7 +45,7 @@ export default function MyTimecodesPage() {
             const response = await timecodeApi.mine(pageParam);
 
             if (!response.success) {
-                if (response.error?.code === ErrorCode.ACCESS_TOKEN_INVALID) await logout();
+                if (response.error?.code === ErrorCode.ACCESS_TOKEN_INVALID) await account.logout();
                 throw new Error(response.error?.message ?? "Failed to load timecodes");
             }
             return response.timecodes ?? [];

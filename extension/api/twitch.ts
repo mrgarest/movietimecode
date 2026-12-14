@@ -2,37 +2,27 @@ import { request } from "./client";
 import { ServerResponse } from "@/types/response";
 import { StreamStatusResponse, TwitchTokenResponse } from "@/types/twitch";
 
-// Twitch tokens always go in the body: a URL with a query ends up in the server logs
-
 /**
- * New Twitch access token by the refresh token.
+ * Twitch access token of the user, kept on the server (the chat bot connects to the chat with it).
  */
-const refreshToken = (token: string) =>
-  request<TwitchTokenResponse>("/twitch/token", {
-    method: "POST",
-    body: { grant_type: "refresh_token", refresh_token: token },
-  });
+const token = () => request<TwitchTokenResponse>("/twitch/token");
 
 /**
  * Whether the user's stream is live.
  */
-const streamStatus = (accessToken: string) =>
-  request<StreamStatusResponse>("/twitch/stream/status", {
-    method: "POST",
-    body: { access_token: accessToken },
-  });
+const streamStatus = () => request<StreamStatusResponse>("/twitch/stream/status");
 
 /**
  * Turns content classification labels on the user's Twitch channel on or off.
  */
-const contentClassification = (accessToken: string, enabled: boolean, ids: number[]) =>
+const contentClassification = (enabled: boolean, ids: number[]) =>
   request<ServerResponse>("/twitch/content-classification", {
     method: "POST",
-    body: { access_token: accessToken, enabled, ids },
+    body: { enabled, ids },
   });
 
 export const twitchApi = {
-  refreshToken,
+  token,
   streamStatus,
   contentClassification,
 };
