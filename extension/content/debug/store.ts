@@ -79,6 +79,9 @@ const listeners = new Set<() => void>();
 
 let isNotifyScheduled = false;
 
+// The journal is started once the control bar, which opens it, is mounted
+let isStarted = false;
+
 /**
  * Notifies the subscribers once after the current task.
  */
@@ -99,18 +102,24 @@ const CONSOLE_METHOD: Record<DebugLevel, "log" | "warn" | "error"> = {
 };
 
 /**
- * Adds an entry to the journal and mirrors it to the browser console in debug mode.
+ * Mirrors the entry to the browser console in debug mode.
+ */
+const mirror = (entry: DebugEntry) => {
+    if (!import.meta.env.DEV && !settings.get("debugMode")) return;
+    const args: unknown[] = [`[MT:${entry.scope}] ${entry.message}`];
+    if (entry.data !== undefined) args.push(entry.data);
+    console[CONSOLE_METHOD[entry.level]](...args);
+};
+
+/**
+ * Adds an entry to the journal. Before the start, the entries are only kept in memory.
  */
 const add = (level: DebugLevel, scope: DebugScope, key: string, params?: Params, data?: unknown) => {
     const message = i18n.t(`debugLog.${key}`, params);
     const entry: DebugEntry = { id: nextId++, at: Date.now(), playerTime: state.playerTime, level, scope, key, message, data };
     entries = [...entries.slice(-(MAX_ENTRIES - 1)), entry];
-
-    if (import.meta.env.DEV || settings.get("debugMode")) {
-        const args: unknown[] = [`[MT:${scope}] ${message}`];
-        if (data !== undefined) args.push(data);
-        console[CONSOLE_METHOD[level]](...args);
-    }
+    if (!isStarted) return;
+    mirror(entry);
     notify();
 };
 
@@ -118,6 +127,16 @@ const add = (level: DebugLevel, scope: DebugScope, key: string, params?: Params,
  * Debug journal and state.
  */
 export const debug = {
+    /**
+     * Starts the journal: mirrors the entries kept before the start and the next ones.
+     */
+    start: () => {
+        if (isStarted) return;
+        isStarted = true;
+        entries.forEach(mirror);
+        notify();
+    },
+
     info: (scope: DebugScope, key: string, params?: Params, data?: unknown) => add("info", scope, key, params, data),
     success: (scope: DebugScope, key: string, params?: Params, data?: unknown) => add("success", scope, key, params, data),
     warn: (scope: DebugScope, key: string, params?: Params, data?: unknown) => add("warn", scope, key, params, data),

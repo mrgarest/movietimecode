@@ -10,7 +10,7 @@ import { createCensorship } from "./censorship";
 import { createChatbot } from "./chatbot";
 import { debug } from "../debug/store";
 import { secondsToTime } from "@/utils/format";
-import { initDebugConsole, openDebugConsole } from "../debug/console";
+import { initDebugConsole } from "../debug/console";
 
 // Settings that turn OBS or the chat bot on and off
 const WATCHED_SETTINGS = [
@@ -36,14 +36,12 @@ const WATCHED_SETTINGS = [
         return;
     }
     debug.setState({ site: hostname });
-    initDebugConsole();
     debug.info("page", "pageOpened", { host: hostname });
 
     const player = await site.getPlayer();
     debug.setState({ playerFound: !!player });
     if (!player) {
         debug.error("player", "playerNotFound");
-        openDebugConsole();
         return;
     }
     debug.success("player", "playerFound");
@@ -58,7 +56,6 @@ const WATCHED_SETTINGS = [
     debug.info("page", "movieDetected", { title: movie.originalTitle || movie.title || "N/A", year: movie.year ?? "N/A" });
     if (!movie.originalTitle) {
         debug.error("page", "movieTitleMissing");
-        openDebugConsole();
         return;
     }
 
@@ -66,9 +63,11 @@ const WATCHED_SETTINGS = [
     const rootControlBar = document.createElement("div");
     if (!site.mountControlBar(rootControlBar)) {
         debug.error("page", "controlBarMountFailed");
-        openDebugConsole();
         return;
     }
+
+    debug.start();
+    initDebugConsole();
 
     // Modules
     let currentTime = 0;
