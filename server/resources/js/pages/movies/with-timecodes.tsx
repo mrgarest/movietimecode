@@ -75,6 +75,10 @@ export default function MovieWithTimecodesPage({ movies, filters, selectedGenres
     const allMovies = data?.pages.flatMap(page => page.items ?? []) ?? [];
     const genreNames = selectedGenres.map(g => g.name).join(', ');
 
+    // Only the page of one genre without other filters is indexed, as its own page: other combinations of the filters are not
+    const genrePath = selectedGenres.length === 1 ? `/timecodes?genre=${encodeURIComponent(selectedGenres[0].slug)}` : null;
+    const isIndexedGenre = genrePath !== null && `/timecodes?${query}` === genrePath && (movies.items?.length ?? 0) > 0;
+
     return (
         <>
             <MetaTag
@@ -84,8 +88,9 @@ export default function MovieWithTimecodesPage({ movies, filters, selectedGenres
                 description={genreNames
                     ? t('seoDescriptionMoviesWithTimecodesGenre', { genre: genreNames })
                     : t('seoDescriptionMoviesWithTimecodes')}
-                noIndex={query !== ''}
+                noIndex={query !== '' && !isIndexedGenre}
                 noFollow={false}
+                canonicalUrl={isIndexedGenre ? `https://movietimecode.garest.net${genrePath}` : undefined}
             />
             <div className="w-full max-w-6xl mx-auto px-4">
                 <div className="flex items-start gap-4 mb-6">

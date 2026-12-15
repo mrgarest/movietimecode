@@ -37,9 +37,9 @@ export default function MovieDetailPage({ movie }: Props) {
             title={t(movie.type === 'tv' ? 'seoTitleTv' : 'seoTitleMovie', {
                 title: `${movie.title ?? movie.original_title}${movie.release?.release_date ? ` (${DateTime.fromISO(movie.release.release_date).year})` : ''}`
             })}
-            description={movie.overview ?? t(movie.type === 'tv' ? 'seoDescriptionTv' : 'seoDescriptionMovie', {
+            description={t(movie.type === 'tv' ? 'seoDescriptionTv' : 'seoDescriptionMovie', {
                 title: movie.title ?? movie.original_title,
-                year: movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : 'N/A'
+                year: movie.release?.release_date ? ` (${DateTime.fromISO(movie.release.release_date).year})` : ''
             })}
             image={movie.poster_url || undefined}
         />
@@ -62,10 +62,11 @@ export default function MovieDetailPage({ movie }: Props) {
                             alt={movie.title || "poster"}
                         />
                         <div className="absolute top-0 left-0 right-0 bottom-0 bg-black/60 z-1" />
-                        <div className="absolute left-0 right-0 bottom-0 p-4 z-2 flex items-end justify-between">
+                        {/* The title for mobile: the h1 is the desktop one below, so the page has one h1 */}
+                    <div className="absolute left-0 right-0 bottom-0 p-4 z-2 flex items-end justify-between">
                             <div>
-                                <h1 className="text-lg sm:text-2xl text-white font-bold leading-snug">{movie.title ? movie.title : movie.original_title}</h1>
-                                {movie.title != null && <h2 className="text-xs sm:text-sm text-white/70 font-bold leading-snug">{movie.original_title}</h2>}
+                                <div role="heading" aria-level={1} className="text-lg sm:text-2xl text-white font-bold leading-snug">{movie.title ? movie.title : movie.original_title}</div>
+                                {movie.title != null && <div className="text-xs sm:text-sm text-white/70 font-bold leading-snug">{movie.original_title}</div>}
                             </div>
                             {movie.trailer && <PlayButton className="shrink-0 ml-3" onClick={openTrailer} />}
                         </div>
@@ -73,7 +74,7 @@ export default function MovieDetailPage({ movie }: Props) {
                     <div className="space-y-4">
                         <div className="py-1 max-md:hidden">
                             <h1 className="text-2xl text-foreground font-bold">{movie.title ? movie.title : movie.original_title}</h1>
-                            {movie.title != null && <h2 className="text-sm text-muted-foreground font-medium">{movie.original_title}</h2>}
+                            {movie.title != null && <div className="text-sm text-muted-foreground font-medium">{movie.original_title}</div>}
                         </div>
 
                         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -127,7 +128,7 @@ export default function MovieDetailPage({ movie }: Props) {
                         {movie.recommendation && <>
                             <div className="border-t border-border" />
                             <div className="space-y-1.5">
-                                <div className="text-lg font-bold">{t('recommendation')}</div>
+                                <h2 className="text-lg font-bold">{t('recommendation')}</h2>
                                 <div className={cn("text-sm leading-normal",
                                     movie.recommendation.risk_level === 2 && "text-destructive",
                                     movie.recommendation.risk_level === 1 && "text-yellow-500",
@@ -138,7 +139,7 @@ export default function MovieDetailPage({ movie }: Props) {
                         {movie.imdb?.content_ratings && <>
                             <div className="border-t border-border" />
                             <div className="space-y-1.5">
-                                <div className="text-lg font-bold">{t('imdbContentRating')}</div>
+                                <h2 className="text-lg font-bold">{t('imdbContentRating')}</h2>
                                 <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
                                     <ContentRating
                                         id={movie.imdb.id}
@@ -179,7 +180,7 @@ export default function MovieDetailPage({ movie }: Props) {
                     title={movie.title ?? movie.original_title}
                     year={movie.release?.release_date ? DateTime.fromISO(movie.release.release_date).year : null} />
                 {(movie.overview || movie.genres) && <div className="space-y-2 border-t border-border pt-4">
-                    <div className="text-lg md:text-xl text-foreground font-bold">{t('description')}</div>
+                    <h2 className="text-lg md:text-xl text-foreground font-bold">{t('description')}</h2>
                     {movie.overview && <p className="text-sm text-foreground leading-relaxed">{movie.overview}</p>}
                     {movie.genres && <div className="flex flex-wrap gap-2 pt-1">
                         {movie.genres.map(genre => <Link

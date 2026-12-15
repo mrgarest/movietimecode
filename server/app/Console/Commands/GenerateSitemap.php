@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Movie;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Spatie\Sitemap\Sitemap;
 use Spatie\Sitemap\Tags\Url;
@@ -46,13 +47,15 @@ class GenerateSitemap extends Command
         // Dynamic Movie Pages
         Movie::select(['id', 'slug', 'type', 'updated_at'])
             ->whereHas('timecodes')
+            ->withMax(['timecodes as timecodes_updated_at' => fn($query) => $query->withTrashed()], 'updated_at')
             ->orderByDesc('created_at')
             ->limit(1000)
             ->get()
             ->each(function (Movie $movie) use ($sitemap) {
                 $sitemap->add(
                     Url::create($movie->path())
-                        ->setLastModificationDate($movie->updated_at)
+                        // The later of the changes of the movie and of its timecodes
+                        ->setLastModificationDate(max($movie->updated_at, Carbon::parse($movie->timecodes_updated_at)))
                         ->setPriority(0.8)
                         ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
                 );

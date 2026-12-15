@@ -348,6 +348,7 @@ class TimecodeService
             }
             // -------------------------------------------
 
+            $timecode->touch();
 
             // Clearing the timecode cache
             Cache::forget(TimecodeCacheKey::authors($timecode->movie_id));

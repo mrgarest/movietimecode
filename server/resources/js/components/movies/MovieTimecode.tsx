@@ -99,7 +99,7 @@ export default function MovieTimecode({ movieId, type, tmdbId, title, year }: Ro
     return (<>
         <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-lg md:text-xl text-foreground font-bold">{t('timecodes')}</div>
+                <h2 className="text-lg md:text-xl text-foreground font-bold">{t('timecodes')}</h2>
                 {isAuthorsLoading && <Skeleton className="h-9 w-34" />}
                 {/* For TV series on mobile: three selects in a separate row across the full width */}
                 {!isAuthorsLoading && <div className={cn("items-center gap-2", isTv ? "grid w-full grid-cols-3 sm:flex sm:w-auto" : "flex")}>
@@ -169,7 +169,7 @@ export default function MovieTimecode({ movieId, type, tmdbId, title, year }: Ro
         {!isTimecodesLoading && timecodeData && timecodeData.content_classifications && timecodeData.content_classifications.length > 0 && <>
             <div className="border-t border-border" />
             <div className="space-y-2">
-                <div className="text-lg md:text-xl text-foreground font-bold">{t('twitchContentClassification')}</div>
+                <h2 className="text-lg md:text-xl text-foreground font-bold">{t('twitchContentClassification')}</h2>
                 <div className="text-sm grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5">
                     <ContentClassificationItem
                         contentClassifications={timecodeData.content_classifications}
