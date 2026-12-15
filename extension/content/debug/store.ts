@@ -1,8 +1,9 @@
 import i18n from "@/lib/i18n";
-import { TimecodeAction, TimecodeTag } from "@/enums/timecode";
+import { TimecodeAction } from "@/enums/timecode";
 import { TimecodeSegment } from "@/types/timecode";
 import { secondsToTime } from "@/utils/format";
 import { settings } from "@/utils/settings";
+import { tagLabel } from "@/utils/tag";
 
 export type DebugScope = "page" | "player" | "censorship" | "obs" | "chatbot" | "hotkey";
 export type DebugLevel = "info" | "success" | "warn" | "error";
@@ -206,21 +207,8 @@ const ACTION_LABEL_KEYS: Record<TimecodeAction, string> = {
 export const actionLabel = (action: TimecodeAction | null | undefined): string =>
     action == null ? i18n.t("inaction") : i18n.t(ACTION_LABEL_KEYS[action] ?? "inaction");
 
-const TAG_LABEL_KEYS: Record<TimecodeTag, string> = {
-    [TimecodeTag.NUDITY]: "nudity",
-    [TimecodeTag.VIOLENCE]: "violence",
-    [TimecodeTag.SENSITIVE_EXPRESSIONS]: "sensitiveExpressions",
-    [TimecodeTag.SEXUAL_CONTENT_WITHOUT_NUDITY]: "sexualContentWithoutNudity",
-    [TimecodeTag.USE_DRUGS_ALCOHOL_TOBACCO]: "useDrugsAlcoholTobacco",
-    [TimecodeTag.PROHIBITED_SYMBOLS]: "prohibitedSymbols",
-    [TimecodeTag.EROTIC_SOUNDS]: "eroticSounds",
-};
-
-/**
- * Returns the localized name of the tag.
- */
-export const tagLabel = (tag: number): string =>
-    TAG_LABEL_KEYS[tag as TimecodeTag] ? i18n.t(TAG_LABEL_KEYS[tag as TimecodeTag]) : String(tag);
+// The names of the tags are shared with the timeline of the movie dialog
+export { tagLabel };
 
 /**
  * Returns the time range of the segment.

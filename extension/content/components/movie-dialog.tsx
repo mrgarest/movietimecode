@@ -15,9 +15,9 @@ import { event } from "@/utils/event";
 import { EventType } from "@/enums/event";
 import { incrementUsage } from "@/utils/settings";
 import { cn } from "@/lib/utils";
-import { TimecodeTag } from "@/enums/timecode";
 import { TwitchContentClassification } from "@/enums/twitch";
 import { debug } from "../debug/store";
+import SegmentTimeline from "./segment-timeline";
 
 export interface TimecodeSelect {
     contentClassifications: number[];
@@ -313,7 +313,7 @@ const MovieDialog = ({ data, onSelected }: RootProps) => {
 
                         {timecode?.segments && timecode?.segments.length > 0 && <>
                             <div className="mt:text-base mt:font-bold mt:text-foreground mt:border-t mt:border-border mt:mt-2 mt:mb-1 mt:pt-2">{i18n.t('timecodes')}</div>
-                            <div className="mt:grid mt:grid-cols-[repeat(4,auto)_1fr] mt:gap-y-2 mt:text-sm">{timecode.segments.map((segment, index) => <SegmentItem key={index} segment={segment} />)}</div>
+                            <SegmentTimeline segments={timecode.segments} duration={author.timecode.duration} isTv={isTv} />
                         </>}
 
                         {timecode.content_classifications && timecode.content_classifications.length > 0 && <>
@@ -433,42 +433,6 @@ const ContentClassificationItem = ({
         </>
     );
 };
-
-/**
- * Component with time and timecode description.
- */
-const SegmentItem = ({ segment }: { segment: TimecodeSegment }) => {
-    const [isRevealed, setIsRevealed] = useState<boolean>(false);
-
-    const isSensitive = segment.description && Number(segment.tag_id) === TimecodeTag.SENSITIVE_EXPRESSIONS;
-
-    // Determine whether to show the spoiler (must be sensitive and not yet opened)
-    const showSpoiler = isSensitive && !isRevealed;
-
-    /**
-    * Handles hiding spoilers and displaying text.
-    */
-    const handleReveal = () => {
-        if (isSensitive && !isRevealed) {
-            setIsRevealed(true);
-        }
-    };
-
-    return (
-        <>
-            <div className="mt:font-roboto">{secondsToTime(segment.start_time)}</div>
-            <div className="mt:px-1">-</div>
-            <div className="mt:font-roboto">{secondsToTime(segment.end_time)}</div>
-            <div className="mt:px-1">—</div>
-            <div
-                onClick={handleReveal}
-                className={cn(
-                    "mt:text-foreground mt:leading-normal",
-                    showSpoiler && 'mt:bg-foreground mt-animate-spoiler mt:rounded-sm mt:cursor-pointer')}>{segment.description ?? 'N/A'}</div>
-        </>
-    )
-}
-
 
 let container: HTMLDivElement;
 export const renderMovieDialog = (props: RootProps) => renderDialog("movie", <MovieDialog {...props} />, (e) => container = e);

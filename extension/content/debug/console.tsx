@@ -9,6 +9,7 @@ import { settings } from "@/utils/settings";
 import { TimecodeSegment } from "@/types/timecode";
 import { getActionForTag } from "../caesura/censorship";
 import { actionLabel, debug, DebugLevel, DebugScope, DebugState, sortedSegments, tagLabel } from "./store";
+import { tagStyle } from "@/utils/tag";
 import { DebugSnapshot, exportSnapshot, readSnapshot } from "./snapshot";
 
 const t = (key: string, params?: Record<string, unknown>) => i18n.t(`debugConsole.${key}`, params);
@@ -292,7 +293,7 @@ const Terminal = ({ state, buffer }: { state: DebugState; buffer: number }) => {
                                     <span className={cn(cell, "mt:text-muted")}>{index + 1}</span>
                                     <span className={cell}>{secondsToTime(segment.start_time)}</span>
                                     <span className={cell}>{secondsToTime(segment.end_time)}</span>
-                                    <span className={cn(cell, "mt:truncate")}>{tagLabel(segment.tag_id)}</span>
+                                    <span className={cn(cell, "mt:truncate", tagStyle(segment.tag_id)?.text)}>{tagLabel(segment.tag_id)}</span>
                                     <span className={cell} style={{ color: uncensored ? undefined : actionColor(action) }}>
                                         {uncensored ? <Muted>{t("notCensored")}</Muted> : actionLabel(action)}
                                     </span>

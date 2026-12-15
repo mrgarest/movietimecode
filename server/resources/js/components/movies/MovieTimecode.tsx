@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { TimecodeAuthor, TimecodeAuthorsResponse, TimecodeEpisode, TimecodeEpisodesResponse, TimecodeResponse, TimecodeSegment } from "@/types/timecode";
 import { MovieType } from "@/types/movie";
@@ -14,6 +14,7 @@ import { Skeleton } from "../ui/skeleton";
 import { PostCommand } from "@/enums/post-command";
 import { postCommand } from "@/utils/post-command";
 import { useExtensionInstalled } from "@/hooks/useExtensionInstalled";
+import { FilterChip } from "./MovieListFilters";
 
 interface RootProps {
     movieId: number;
@@ -88,6 +89,18 @@ export default function MovieTimecode({ movieId, type, tmdbId, title, year }: Ro
     });
     const segments = timecodeData?.segments ?? [];
 
+    // Short view: the scenes close to each other are merged, it is remembered in the browser
+    const [isCompact, setIsCompact] = useState<boolean>(false);
+    useEffect(() => {
+        try { setIsCompact(localStorage.getItem(COMPACT_STORAGE_KEY) === '1'); } catch { /* no storage */ }
+    }, []);
+    const changeCompact = (value: boolean) => {
+        setIsCompact(value);
+        try { localStorage.setItem(COMPACT_STORAGE_KEY, value ? '1' : '0'); } catch { /* no storage */ }
+    };
+    // The switch is shown only when there is something to merge
+    const canMerge = groupSegments(segments, true).length < segments.length;
+
     /**
      * Opens the editor for adding a new timecode in the extension.
      */
@@ -139,11 +152,15 @@ export default function MovieTimecode({ movieId, type, tmdbId, title, year }: Ro
             {(isAuthorsLoading || isTimecodesLoading) && <Skeleton className="h-24 w-full" />}
 
             {!isTimecodesLoading && segments.length > 0 && <>
-                <div className="grid grid-cols-[repeat(4,auto)_1fr] gap-y-1.5 text-sm">{segments.map((segment, index) => <SegmentItem key={index} segment={segment} />)}</div>
-                {selectedAuthor && <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1.5 text-sm pt-2">
-                    <div>{t(isTv ? 'episodeDuration' : 'movieDuration')}</div>
-                    <div>{secondsToTime(selectedAuthor?.timecode.duration)}</div>
+                {canMerge && <div className="flex flex-wrap gap-2">
+                    <FilterChip active={!isCompact} onClick={() => changeCompact(false)}>
+                        {t('allScenes')}
+                    </FilterChip>
+                    <FilterChip active={isCompact} onClick={() => changeCompact(true)}>
+                        {t('compactView')}
+                    </FilterChip>
                 </div>}
+                <SegmentList segments={segments} duration={selectedAuthor?.timecode.duration} isTv={isTv} isCompact={isCompact && canMerge} />
             </>}
 
             {!isAuthorsLoading && !isTimecodesLoading && (segments.length == 0 || authors.length == 0) && <p className="text-sm text-foreground">{authors.length == 0
@@ -207,38 +224,185 @@ export default function MovieTimecode({ movieId, type, tmdbId, title, year }: Ro
     </>);
 };
 
+// Scenes with a gap up to this many seconds are merged in the short view
+const MERGE_GAP = 20;
+const COMPACT_STORAGE_KEY = 'timecodes_compact';
+
 /**
- * Component with time and timecode description.
+ * Scenes shown as one row of the timeline.
  */
-const SegmentItem = ({ segment }: { segment: TimecodeSegment }) => {
-    const [isRevealed, setIsRevealed] = useState<boolean>(false);
+interface SceneGroup {
+    segments: TimecodeSegment[];
+    start: number;
+    end: number;
+}
 
-    const isSensitive = segment.description && Number(segment.tag_id) === TimecodeTag.SENSITIVE_EXPRESSIONS;
-
-    // Determine whether to show the spoiler (must be sensitive and not yet opened)
-    const showSpoiler = isSensitive && !isRevealed;
-
-    /**
-    * Handles hiding spoilers and displaying text.
-    */
-    const handleReveal = () => {
-        if (isSensitive && !isRevealed) {
-            setIsRevealed(true);
+/**
+ * Sorts the scenes and, in the short view, merges the ones whose gap is up to MERGE_GAP seconds.
+ */
+const groupSegments = (segments: TimecodeSegment[], isCompact: boolean): SceneGroup[] => {
+    const groups: SceneGroup[] = [];
+    for (const segment of [...segments].sort((a, b) => a.start_time - b.start_time)) {
+        const last = groups[groups.length - 1];
+        if (isCompact && last && segment.start_time - last.end <= MERGE_GAP) {
+            last.segments.push(segment);
+            last.end = Math.max(last.end, segment.end_time);
+        } else {
+            groups.push({ segments: [segment], start: segment.start_time, end: segment.end_time });
         }
-    };
+    }
+    return groups;
+};
+
+/**
+ * Description of a scene. Sensitive expressions are hidden under a spoiler until clicked.
+ */
+const SegmentDescription = ({ segment }: { segment: TimecodeSegment }) => {
+    const [isRevealed, setIsRevealed] = useState<boolean>(false);
+    const showSpoiler = !!segment.description && Number(segment.tag_id) === TimecodeTag.SENSITIVE_EXPRESSIONS && !isRevealed;
+
+    return <span
+        onClick={() => showSpoiler && setIsRevealed(true)}
+        className={cn(showSpoiler && 'bg-foreground text-foreground animate-pulse rounded-sm cursor-pointer')}>{segment.description}</span>;
+};
+
+/**
+ * Badge of a content tag.
+ */
+const TagBadge = ({ tag }: { tag: number }) => {
+    const { t } = useTranslation();
+    if (!TAG_STYLES[tag] || !TAG_LABEL_KEYS[tag]) return null;
+
+    return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-px text-xs font-medium", TAG_STYLES[tag].chip)}>
+        <span className={cn("size-1.5 shrink-0 rounded-full", TAG_STYLES[tag].dot)} />
+        {t(TAG_LABEL_KEYS[tag])}
+    </span>;
+};
+
+/**
+ * Row of the timeline.
+ * Merged scenes show each of their tags once and all their descriptions.
+ */
+const SceneGroupItem = ({ group, isFirst }: { group: SceneGroup, isFirst: boolean }) => {
+    const tags = [...new Set(group.segments.map(segment => Number(segment.tag_id)))];
+    // Scenes without a description show only the tag and the time
+    const described = group.segments.filter(segment => !!segment.description?.trim());
 
     return (
         <>
-            <div className="font-roboto">{secondsToTime(segment.start_time)}</div>
-            <div className="px-1">-</div>
-            <div className="font-roboto">{secondsToTime(segment.end_time)}</div>
-            <div className="px-2">—</div>
-            <div
-                onClick={handleReveal}
-                className={cn(showSpoiler && 'bg-foreground text-foreground animate-pulse rounded-sm cursor-pointer')}>{segment.description ?? 'N/A'}</div>
+            <div className="text-right font-roboto tabular-nums whitespace-nowrap pb-3.5">
+                {secondsToTime(group.start)}
+                <div className="text-xs font-medium text-muted-foreground">{secondsToTime(group.end)}</div>
+            </div>
+            <TimelineRail isFirst={isFirst} dotClassName={TAG_STYLES[tags[0]]?.dot ?? "bg-foreground"} />
+            <div className="pb-3.5 space-y-0.5">
+                {tags.length > 0 && <div className="flex flex-wrap gap-1">{tags.map(tag => <TagBadge key={tag} tag={tag} />)}</div>}
+                {described.length > 1
+                    ? <ul className="space-y-0.5 leading-relaxed">{described.map(segment => <li key={segment.id} className="flex gap-2">
+                        <span className="text-muted-foreground">•</span>
+                        <span><SegmentDescription segment={segment} /></span>
+                    </li>)}</ul>
+                    : described.length == 1 && <div className="leading-relaxed"><SegmentDescription segment={described[0]} /></div>}
+            </div>
         </>
-    )
+    );
+};
+
+/**
+ * Cell of the line of the vertical timeline.
+ */
+const TimelineRail = ({ isFirst = false, isLast = false, isDashed = false, dotClassName }: {
+    isFirst?: boolean;
+    isLast?: boolean;
+    isDashed?: boolean;
+    dotClassName?: string;
+}) => (
+    <div className="relative">
+        <div className={cn(
+            "absolute left-[6px] w-0",
+            isDashed ? "border-l-2 border-dashed border-white/15" : "border-l-2 border-white/15",
+            isFirst ? "top-2" : "top-0",
+            isLast ? "h-2" : "bottom-0",
+        )} />
+        {dotClassName && <span className={cn("absolute left-px top-[5px] size-3 rounded-full ring-[3px] ring-background", dotClassName)} />}
+    </div>
+);
+
+/**
+ * Vertical timeline of the scenes.
+ */
+const SegmentList = ({ segments, duration, isTv, isCompact }: { segments: TimecodeSegment[], duration: number | null | undefined, isTv: boolean, isCompact: boolean }) => {
+    const { t } = useTranslation();
+    const groups = groupSegments(segments, isCompact);
+
+    /**
+     * Length of a gap.
+     */
+    const gapText = (seconds: number) => {
+        const total = Math.max(Math.round(seconds / 60), 1);
+        const hours = Math.floor(total / 60);
+        const minutes = total % 60;
+        if (!hours) return t('durationMinutes', { minutes });
+        return minutes ? t('durationHoursMinutes', { hours, minutes }) : t('durationHours', { hours });
+    };
+
+    // Gaps shorter than a minute are not written
+    const MIN_GAP = 60;
+    let previousEnd = 0;
+
+    return (
+        <div className="grid grid-cols-[auto_14px_minmax(0,1fr)] gap-x-3 text-sm">
+            {groups.map((group, index) => {
+                const gap = group.start - previousEnd;
+                previousEnd = Math.max(previousEnd, group.end);
+                const hasGap = gap >= MIN_GAP;
+                return <Fragment key={group.segments[0].id}>
+                    {hasGap && <>
+                        <div />
+                        <TimelineRail isFirst={index === 0} isDashed />
+                        <div className="pb-3.5 font-roboto text-xs text-muted-foreground">
+                            {t(index === 0 ? 'gapBeforeFirstScene' : 'gapBetweenScenes', { time: gapText(gap) })}
+                        </div>
+                    </>}
+                    <SceneGroupItem group={group} isFirst={index === 0 && !hasGap} />
+                </Fragment>;
+            })}
+            {!!duration && duration > 0 && <>
+                <div className="text-right font-roboto tabular-nums text-muted-foreground">{secondsToTime(duration)}</div>
+                <TimelineRail isLast isDashed dotClassName="bg-white/25" />
+                <div className="font-roboto text-xs text-muted-foreground pt-0.5">
+                    {t(isTv ? 'endOfEpisode' : 'endOfMovie')}
+                </div>
+            </>}
+        </div>
+    );
 }
+
+/**
+ * Translation keys of the content tags.
+ */
+const TAG_LABEL_KEYS: Record<number, string> = {
+    [TimecodeTag.NUDITY]: "nudity",
+    [TimecodeTag.SEXUAL_CONTENT_WITHOUT_NUDITY]: "sexualContentWithoutNudity",
+    [TimecodeTag.EROTIC_SOUNDS]: "eroticSounds",
+    [TimecodeTag.VIOLENCE]: "violence",
+    [TimecodeTag.SENSITIVE_EXPRESSIONS]: "sensitiveExpressions",
+    [TimecodeTag.USE_DRUGS_ALCOHOL_TOBACCO]: "useDrugsAlcoholTobacco",
+    [TimecodeTag.PROHIBITED_SYMBOLS]: "prohibitedSymbols",
+};
+
+/**
+ * Colors of the content tags.
+ */
+const TAG_STYLES: Record<number, { chip: string; dot: string }> = {
+    [TimecodeTag.NUDITY]: { chip: "bg-orange-500/15 border-orange-500/25 text-orange-400", dot: "bg-orange-400" },
+    [TimecodeTag.SEXUAL_CONTENT_WITHOUT_NUDITY]: { chip: "bg-amber-500/15 border-amber-500/25 text-amber-400", dot: "bg-amber-400" },
+    [TimecodeTag.EROTIC_SOUNDS]: { chip: "bg-yellow-500/15 border-yellow-500/25 text-yellow-400", dot: "bg-yellow-400" },
+    [TimecodeTag.VIOLENCE]: { chip: "bg-red-500/15 border-red-500/25 text-red-400", dot: "bg-red-400" },
+    [TimecodeTag.SENSITIVE_EXPRESSIONS]: { chip: "bg-fuchsia-500/15 border-fuchsia-500/25 text-fuchsia-400", dot: "bg-fuchsia-400" },
+    [TimecodeTag.USE_DRUGS_ALCOHOL_TOBACCO]: { chip: "bg-blue-500/15 border-blue-500/25 text-blue-400", dot: "bg-blue-400" },
+    [TimecodeTag.PROHIBITED_SYMBOLS]: { chip: "bg-indigo-500/15 border-indigo-500/25 text-indigo-400", dot: "bg-indigo-400" },
+};
 
 
 /**

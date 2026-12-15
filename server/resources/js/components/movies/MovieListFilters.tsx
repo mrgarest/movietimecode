@@ -91,7 +91,7 @@ function toggle<T>(list: T[], value: T): T[] {
 /**
  * Selectable chip in the filters panel.
  */
-function FilterChip({ active, onClick, children }: { active: boolean, onClick: () => void, children: ReactNode }) {
+export function FilterChip({ active, onClick, children }: { active: boolean, onClick: () => void, children: ReactNode }) {
     return <span
         role="button"
         tabIndex={0}
