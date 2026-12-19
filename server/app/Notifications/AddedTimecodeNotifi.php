@@ -18,8 +18,9 @@ class AddedTimecodeNotifi extends Notification
     public function __construct(
         public $userId,
         public string $username,
-        public $movieId,
         public string $movieTitle,
+        public string $movieUrl,
+        public ?int $movieYear,
         public $segmentsCount,
         public Carbon $createdAt,
     ) {
@@ -44,8 +45,8 @@ class AddedTimecodeNotifi extends Notification
         return TelegramMessage::create()
             ->parseMode(ParseMode::HTML) 
             ->line('🎞 <b>Додано нові таймкоди</b>')
-            ->line("Користувач: {$this->username} ($this->userId)")
-            ->line("Фільм: {$this->movieTitle} ($this->movieId)")
+            ->line('Користувач: ' . e($this->username) . " ({$this->userId})")
+            ->line('Фільм: <a href="' . e($this->movieUrl) . '">' . e($this->movieTitle) . '</a>' . ($this->movieYear ? " ({$this->movieYear})" : ''))
             ->line('Кількість сегментів: ' . $this->segmentsCount)
             ->line('Дата додавання: ' . $this->createdAt->format("Y-m-d H:i:s") . ' UTC');
     }

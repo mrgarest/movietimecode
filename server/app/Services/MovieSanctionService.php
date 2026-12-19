@@ -103,7 +103,7 @@ class MovieSanctionService
         if ($exists) throw ApiException::duplicate();
 
         // Data storage
-        return MovieSanction::create([
+        $sanction = MovieSanction::create([
             'movie_id' => $movieId,
             'device_token' => $deviceToken,
             'user_id' => $user?->id,
@@ -113,6 +113,10 @@ class MovieSanctionService
             'file_name' => null,
             'occurred_at' => $occurredAt,
         ]);
+
+        (new TelegramNotificationService())->sanctionReported($sanction);
+
+        return $sanction;
     }
 
     /**
