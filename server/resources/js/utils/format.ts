@@ -71,3 +71,11 @@ export const formatDay = (date: string): string => {
 
     return day.toLocaleString({ day: "numeric", month: "long", year: day.year === today.year ? undefined : "numeric" });
 };
+
+/**
+ * Format the time passed since the date.
+ * @param timestamp
+ * @returns
+ */
+export const formatRelative = (timestamp: number): string =>
+    DateTime.fromSeconds(timestamp).setLocale(i18n.language).toRelative() ?? "";

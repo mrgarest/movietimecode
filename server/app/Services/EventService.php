@@ -8,9 +8,11 @@ use App\DTO\EventLogData;
 use App\Enums\EventPlatform;
 use App\Enums\EventType;
 use App\Models\Event;
+use App\Models\Movie;
 use App\Models\MovieTimecode;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -137,6 +139,56 @@ class EventService
                 'devices' => (int) ($devices[$offset] ?? 0),
             ];
         }, range(0, $days - 1));
+    }
+
+    /**
+     * Get the movies checked most often over the last days.
+     *
+     * @param int $days
+     * @param int $limit
+     * @param string|null $langCode
+     * @return Collection
+     */
+    public function getPopularMovies(int $days = 7, int $limit = 5, ?string $langCode = null): Collection
+    {
+        $langCode ??= Language::default();
+
+        $checks = Event::query()
+            ->type(EventType::CHECK_MOVIE)
+            ->where('created_at', '>=', Carbon::now()->subDays($days))
+            // Only existing movies: the value is a string with the ID of the movie
+            ->whereIn('value', DB::table('movies')->selectRaw('id::text'))
+            ->toBase()
+            ->selectRaw('value, COUNT(*) AS total')
+            ->groupBy('value')
+            ->orderByDesc('total')
+            ->orderBy('value')
+            ->limit($limit)
+            ->pluck('total', 'value');
+
+        $movies = Movie::query()
+            ->with([
+                'translations' => fn($q) => $q->whereIn('lang_code', Language::withFallback($langCode)),
+                'originalTranslation',
+            ])
+            ->withExists('timecodes')
+            ->findMany($checks->keys())
+            ->keyBy('id');
+
+        return $checks->map(function (int $total, int $id) use ($movies, $langCode) {
+            $movie = $movies->get($id);
+            $translation = $movie->translations->firstWhere('lang_code', $langCode)
+                ?? $movie->translations->firstWhere('lang_code', Language::fallback());
+
+            return [
+                'id' => $movie->id,
+                'title' => $translation?->title ?? $movie->originalTranslation?->title,
+                'year' => $movie->release_date?->year,
+                'path' => $movie->slug ? $movie->path() : null,
+                'checks' => $total,
+                'has_timecodes' => $movie->timecodes_exists,
+            ];
+        })->values();
     }
 
     /**

@@ -34,7 +34,7 @@ class MovieSanctionResource extends JsonResource
                 ] : null,
                 'reason' => $report->reason,
                 'comment' => $report->comment,
-                'occurred_at' => $report->occurred_at->format('Y-m-d'),
+                'occurred_at' => $report->occurred_at?->format('Y-m-d'),
                 'created_at' => $report->created_at->timestamp
             ]),
             'movie' => [

@@ -1,5 +1,8 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { SanctionStudios } from "@/components/dashboard/sanctions/SanctionStudios";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Segments } from "@/components/ui/segments";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner, SpinnerFullScreen } from "@/components/ui/spinner";
 import { ErrorCode } from "@/enums/error-code";
@@ -7,6 +10,7 @@ import { ServerResponse } from "@/types/response";
 import { useUserStore } from "@/store/useUserStore";
 import { ApiError, fetchApi } from "@/utils/fetch";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { Ellipsis } from "lucide-react";
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDate } from "@/utils/format";
 import { MetaTag } from "@/components/MetaTag";
-import { Link } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 
 interface SanctionResponse extends ServerResponse {
     sanctions: {
@@ -70,7 +74,10 @@ export default function MovieSanctionPage() {
     const [reportDialog, setReportDialog] = useState<{ id: number; action: ReportAction } | null>(null);
     const [isReportDialogOpen, setReportDialogOpen] = useState<boolean>(false);
     const [selectedReports, setSelectedReports] = useState<Reports[]>([]);
-    const [filter, setFilter] = useState<TFilter>('all');
+    // The home page of the dashboard links to the reports waiting for review
+    const isUnapprovedLink = new URL(usePage().url, 'http://localhost').searchParams.get('filter') === 'unapproved';
+    const [view, setView] = useState<'reports' | 'studios'>('reports');
+    const [filter, setFilter] = useState<TFilter>(isUnapprovedLink ? 'unapproved' : 'all');
 
     const {
         data,
@@ -210,22 +217,32 @@ export default function MovieSanctionPage() {
         <>
             <MetaTag noIndex title={t('sanctions')} />
             {isSpinnerFullScreen && <SpinnerFullScreen />}
-            <div className="flex justify-between items-center">
-                <Link href='/dashboard/movies/sanctions/add'><Button size="sm">{t("add")}</Button></Link>
-                <Select
-                    onValueChange={(v) => setFilter(v as TFilter)}
-                    defaultValue={filter}>
-                    <SelectTrigger className="w-38">
-                        <SelectValue placeholder="Select a fruit" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value='all'>{t("all")}</SelectItem>
-                        <SelectItem value='approved'>{t("approved")}</SelectItem>
-                        <SelectItem value='unapproved'>{t("unapproved")}</SelectItem>
-                    </SelectContent>
-                </Select>
-            </div >
-            <div className="flex flex-col gap-0">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+                <Segments
+                    value={view}
+                    onChange={setView}
+                    options={[
+                        { value: 'reports', label: t('sanctionReports') },
+                        { value: 'studios', label: t('studios') },
+                    ]} />
+                {view === 'reports' && <div className="flex items-center gap-2">
+                    <Select
+                        onValueChange={(v) => setFilter(v as TFilter)}
+                        defaultValue={filter}>
+                        <SelectTrigger className="w-38">
+                            <SelectValue placeholder="Select a fruit" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value='all'>{t("all")}</SelectItem>
+                            <SelectItem value='approved'>{t("approved")}</SelectItem>
+                            <SelectItem value='unapproved'>{t("unapproved")}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Link href='/dashboard/movies/sanctions/add'><Button>{t("add")}</Button></Link>
+                </div>}
+            </div>
+            {view === 'studios' && <SanctionStudios />}
+            {view === 'reports' && <div className="flex flex-col gap-0">
                 {data?.pages.map((page, pageIndex) => page.sanctions.map((item, index) => (
                     <div
                         key={`${pageIndex}-${index}`}
@@ -273,10 +290,12 @@ export default function MovieSanctionPage() {
                                 </>}
                             </div>
                         </div>
-                        {item.approved_by && <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleReportAction(item.reports[0].id, "delete")}>{t('delete')}</Button>}
+                        {item.approved_by && <DropdownMenu>
+                            <DropdownMenuTrigger asChild><Ellipsis className="cursor-pointer text-muted-foreground hover:text-foreground duration-300" /></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem variant="destructive" onClick={() => handleReportAction(item.reports[0].id, "delete")}>{t('delete')}</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>}
                         {!item.approved_by && item.reports.length > 0 && <Button
                             size="sm"
                             onClick={() => handleOpenReports(item.reports)}>{t('open')}</Button>}
@@ -289,7 +308,7 @@ export default function MovieSanctionPage() {
                         <div className="h-4" /> // Empty indent for trigger
                     )}
                 </div>
-            </div>
+            </div>}
 
             <Dialog open={isReportsOpen} onOpenChange={setReportsOpen}>
                 <DialogContent>

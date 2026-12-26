@@ -11,11 +11,11 @@ import { LegalAgeLink } from "@/components/LegalAgeLink";
 import { TrailerModal, useTrailerModal } from "@/components/TrailerModal";
 import { PlayButton } from "@/components/PlayButton";
 import { Link } from "@inertiajs/react";
-import { formatYears, moviePath } from "@/utils/movie";
+import { formatYears } from "@/utils/movie";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChevronRight, Flag } from "lucide-react";
 import { useState } from "react";
+import { MovieListDialog } from "@/components/movies/MovieListDialog";
 import MovieSanctionAddForm from "@/components/movies/MovieSanctionAddForm";
 import { SpinnerFullScreen } from "@/components/ui/spinner";
 import toast from "react-hot-toast";
@@ -315,34 +315,13 @@ const MovieCollectionBanner = ({ backdropUrl, movies }: { backdropUrl: string | 
             </div>
         </button>
 
-        <Dialog open={isOpen} onOpenChange={setOpen}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{t('moviesOfTheSeries')}</DialogTitle>
-                </DialogHeader>
-                <div className="overflow-hidden -mx-6 -mb-6">
-                    <ScrollArea className="max-h-[60vh] [&>[data-slot=scroll-area-viewport]]:max-h-[60vh]">
-                        <div className="px-3 pb-3">
-                            {movies.map(item => <Link
-                                key={item.id}
-                                href={moviePath(item)}
-                                className="flex items-center gap-3 p-3 rounded-xl hover:bg-secondary duration-200 select-none">
-                                <img
-                                    className="w-10 h-14 shrink-0 object-cover rounded-md bg-accent"
-                                    src={item.poster_url || "/images/not_found_poster.webp"}
-                                    alt={item.title} />
-                                <div className="flex flex-col min-w-0">
-                                    <span className="text-sm text-foreground font-semibold truncate">{item.title}</span>
-                                    <span className="text-xs text-muted-foreground font-medium">
-                                        {item.release_year}{item.rating_imdb && <> · IMDb {item.rating_imdb}</>}
-                                    </span>
-                                </div>
-                            </Link>)}
-                        </div>
-                    </ScrollArea>
-                </div>
-            </DialogContent>
-        </Dialog>
+        <MovieListDialog
+            open={isOpen}
+            onOpenChange={setOpen}
+            title={t('moviesOfTheSeries')}
+            movies={movies}
+            renderInfo={(item) => <>{item.release_year}{item.rating_imdb && <> · IMDb {item.rating_imdb}</>}</>}
+        />
     </>);
 };
 

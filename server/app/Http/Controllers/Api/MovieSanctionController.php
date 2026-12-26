@@ -6,6 +6,7 @@ use App\Helpers\Language;
 use App\Enums\SanctionReason;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Movie\MovieCardResource;
 use App\Http\Resources\Movie\MovieSanctionResource;
 use App\Http\Resources\SuccessResource;
 use App\Models\MovieSanction;
@@ -89,6 +90,29 @@ class MovieSanctionController extends Controller
                 langCode: Language::default(),
                 filter: $validated['filter'] ?? 'unapproved'
             )),
+        ]);
+    }
+
+    public function studios(Request $request)
+    {
+        $validated = $request->validate(['page' => 'nullable|numeric']);
+
+        $studios = $this->sanctionService->getStudiosPaginated($validated['page'] ?? 1);
+
+        return new SuccessResource([
+            'current_page' => $studios->currentPage(),
+            'last_page' => $studios->lastPage(),
+            'studios' => $studios->items(),
+        ]);
+    }
+
+    public function studioMovies(Request $request, int $id)
+    {
+        return new SuccessResource([
+            'movies' => $this->sanctionService->getStudioMovies($id)->map(fn($item) => [
+                ...(new MovieCardResource($item['movie']))->toArray($request),
+                'sanctions_count' => $item['sanctions_count'],
+            ]),
         ]);
     }
 }

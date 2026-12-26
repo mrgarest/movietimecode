@@ -20,19 +20,22 @@ Route::prefix('dashboard')
         Route::controller(DashboardController::class)->group(function () {
             Route::get('/statistics', 'statistics');
             Route::get('/timecodes', 'timecodes');
+            Route::get('/movies/popular', 'popularMovies');
         });
 
         Route::prefix('/movies/sanctions')->controller(MovieSanctionController::class)->group(function () {
             Route::get('/', 'list');
+            Route::prefix('/studios')->group(function () {
+                Route::get('/', 'studios');
+                Route::get('/{id}/movies', 'studioMovies')->whereNumber('id');
+            });
             Route::prefix('{id}')->group(function () {
                 Route::post('/', 'approve');
                 Route::delete('/', 'delete');
             });
         });
 
-        Route::prefix('/users')->controller(UserController::class)->group(function () {
-            Route::get('/', 'users');
-        });
+        Route::get('/users', [UserController::class, 'users']);
 
         Route::prefix('/events')->controller(EventController::class)->group(function () {
             Route::get('/', 'eventLog');
@@ -41,9 +44,7 @@ Route::prefix('dashboard')
     });
 
 
-Route::prefix('movies')->middleware('throttle:api')->controller(MovieController::class)->group(function () {
-    Route::get('/timecodes', 'withTimecodes');
-});
+Route::get('/movies/timecodes', [MovieController::class, 'withTimecodes'])->middleware('throttle:api');
 
 // Routes that are the same in API v2 and v3
 $commonRoutes = function () {

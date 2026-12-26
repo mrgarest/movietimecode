@@ -6,11 +6,12 @@ import { MetaTag } from "@/components/MetaTag";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { useEventStatistics } from "@/hooks/useEventStatistics";
 import { cn } from "@/lib/utils";
-import { EventDay, EventItem } from "@/types/event";
+import { EventItem } from "@/types/event";
 import { ServerResponse } from "@/types/response";
 import { fetchApi } from "@/utils/fetch";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,10 +24,6 @@ interface EventLogResponse extends ServerResponse {
     events: EventItem[];
 }
 
-interface EventStatisticsResponse extends ServerResponse {
-    days: EventDay[];
-}
-
 export default function EventsPage() {
     const { ref, inView } = useInView();
     const { t } = useTranslation();
@@ -37,14 +34,7 @@ export default function EventsPage() {
     const [debouncedSearch] = useDebounce(search.trim(), 500);
     const q = debouncedSearch.length >= 2 ? debouncedSearch : null;
 
-    const { data: statistics, isError: isStatisticsError, isPlaceholderData: isStatisticsUpdating } = useQuery({
-        queryKey: ["events.statistics", period, platform, q],
-        queryFn: () => fetchApi<EventStatisticsResponse>("/api/dashboard/events/statistics", {
-            method: "GET",
-            body: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, days: period, platform, q },
-        }),
-        placeholderData: keepPreviousData,
-    });
+    const { data: statistics, isError: isStatisticsError, isPlaceholderData: isStatisticsUpdating } = useEventStatistics(period, platform, q);
 
     const {
         data,
@@ -86,7 +76,6 @@ export default function EventsPage() {
     return (
         <>
             <MetaTag noIndex title={t("events")} />
-            <h1 className="mb-4 text-2xl font-bold">{t("events")}</h1>
 
             <div className="space-y-3 mb-4">
                 <div className="flex gap-2">

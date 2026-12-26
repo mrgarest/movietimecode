@@ -4,14 +4,19 @@ namespace App\Services;
 
 use App\Helpers\Language;
 use App\Cache\MovieSanctionCacheKey;
+use App\DTO\Movie\MovieCompanData;
+use App\DTO\Movie\MovieSearchData;
+use App\Enums\MovieCompanyRole;
 use App\Enums\SanctionReason;
 use App\Exceptions\ApiException;
 use App\Models\Movie;
 use App\Models\MovieSanction;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -193,5 +198,84 @@ class MovieSanctionService
         });
 
         return $paginator;
+    }
+
+    /**
+     * Studios with several sanctioned movies, by the number of approved sanctions of these movies.
+     * A sanction counts for every studio that produced the movie.
+     * Studios that are already in the list of hazardous companies are left out.
+     *
+     * @param int $page
+     * @return LengthAwarePaginator
+     */
+    public function getStudiosPaginated(int $page = 1): LengthAwarePaginator
+    {
+        $query = $this->studioSanctionsQuery()
+            ->join('companies', 'companies.id', '=', 'movie_companies.company_id');
+
+        foreach (MovieCompanData::hazardKeywords() as $keyword) $query->whereNotLike('companies.name', "%{$keyword}%");
+
+        return $query
+            ->groupBy('companies.id', 'companies.name')
+            ->select('companies.id', 'companies.name')
+            ->selectRaw('COUNT(DISTINCT movie_sanctions.id) AS sanctions_count')
+            // One movie proves nothing: the studio must match in at least two different movies
+            ->havingRaw('COUNT(DISTINCT movie_sanctions.movie_id) >= 2')
+            ->orderByDesc('sanctions_count')
+            ->orderBy('companies.name')
+            ->paginate(20, ['*'], 'page', $page)
+            ->through(fn($studio) => [
+                'id' => $studio->id,
+                'name' => $studio->name,
+                'sanctions_count' => $studio->sanctions_count,
+            ]);
+    }
+
+    /**
+     * Sanctioned movies of the studio, the most sanctioned first.
+     *
+     * @param int $companyId
+     * @param string|null $langCode
+     * @return Collection
+     */
+    public function getStudioMovies(int $companyId, ?string $langCode = null): Collection
+    {
+        $langCode ??= Language::default();
+
+        $counts = $this->studioSanctionsQuery()
+            ->where('movie_companies.company_id', $companyId)
+            ->groupBy('movie_sanctions.movie_id')
+            ->selectRaw('movie_sanctions.movie_id, COUNT(DISTINCT movie_sanctions.id) AS sanctions_count')
+            ->pluck('sanctions_count', 'movie_id');
+
+        $movieService = app(MovieService::class);
+
+        return Movie::query()
+            ->whereIn('id', $counts->keys())
+            ->with([
+                'translations' => fn($q) => $q->whereIn('lang_code', Language::withFallback($langCode)),
+                'originalTranslation',
+            ])
+            ->orderByDesc('release_date')
+            ->get()
+            ->map(fn(Movie $movie) => [
+                'movie' => $movieService->toCardData($movie, $langCode),
+                'sanctions_count' => (int) $counts[$movie->id],
+            ])
+            ->sortByDesc('sanctions_count')
+            ->values();
+    }
+
+    /**
+     * Approved sanctions of the movies joined with the studios that produced them.
+     */
+    private function studioSanctionsQuery(): Builder
+    {
+        return DB::table('movie_companies')
+            ->join('movie_sanctions', 'movie_sanctions.movie_id', '=', 'movie_companies.movie_id')
+            ->where('movie_companies.role_id', MovieCompanyRole::PRODUCTION->value)
+            ->whereNotNull('movie_sanctions.approved_at')
+            // The studio is not the reason of bans for sexual content
+            ->whereRaw('movie_sanctions.reason IS DISTINCT FROM ?', [SanctionReason::SEXUAL_CONTENT->value]);
     }
 }
