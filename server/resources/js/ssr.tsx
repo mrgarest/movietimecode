@@ -12,6 +12,7 @@ createServer(page =>
         page,
         render: ReactDOMServer.renderToString,
         layout: (name) => {
+            if (name === 'blocked') return undefined
             if (name.startsWith('dashboard/')) return DashboardLayout
             return MainLayout
         },

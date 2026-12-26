@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiException;
 use App\Exceptions\ApiExceptionHandler;
+use App\Http\Middleware\BlockCountries;
 use App\Http\Middleware\CheckDeactivated;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        $middleware->append(BlockCountries::class);
         // TODO(remove-uat-cookie): the old long-lived token of the site in a cookie readable by JS; the site now uses the session
         $middleware->encryptCookies(except: ['uat']);
         $middleware->redirectGuestsTo(fn(Request $request) => route('login', ['redirect' => $request->getRequestUri()]));

@@ -25,6 +25,7 @@ createInertiaApp({
         showSpinner: false,
     },
     layout: (name) => {
+        if (name === 'blocked') return undefined
         if (name.startsWith('dashboard/')) return DashboardLayout
         return MainLayout
     },

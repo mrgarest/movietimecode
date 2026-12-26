@@ -101,6 +101,19 @@ class ApiException extends Exception
         );
     }
 
+    /**
+     * The country of the visitor is blocked - 403
+     */
+    public static function countryBlocked(?array $details = null): self
+    {
+        return new static(
+            code: 'COUNTRY_BLOCKED',
+            status: Response::HTTP_FORBIDDEN,
+            message: 'The service is not available in your country',
+            details: $details
+        );
+    }
+
      /**
      * Duplicate - 409
      */
