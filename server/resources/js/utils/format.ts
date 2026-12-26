@@ -56,3 +56,18 @@ export const formatDate = (timestamp: number | null) => {
         .setLocale(i18n.language)
         .toLocaleString(DateTime.DATETIME_SHORT);
 };
+
+/**
+ * Format the date of a day relative to today.
+ * @param date Date in ISO format (YYYY-MM-DD).
+ * @returns
+ */
+export const formatDay = (date: string): string => {
+    const day = DateTime.fromISO(date).setLocale(i18n.language);
+    const today = DateTime.now().startOf("day");
+
+    if (day.hasSame(today, "day")) return i18n.t("today");
+    if (day.hasSame(today.minus({ days: 1 }), "day")) return i18n.t("yesterday");
+
+    return day.toLocaleString({ day: "numeric", month: "long", year: day.year === today.year ? undefined : "numeric" });
+};

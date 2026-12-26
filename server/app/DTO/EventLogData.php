@@ -17,14 +17,17 @@ readonly class EventLogData
         public string $deviceToken,
         public int|string|null $value = null,
         public ?string $description = null,
+        public ?int $year = null,
+        public ?string $path = null,
         public ?EventPlatform $platform = null
     ) {}
 
     public static function fromModel(Event $event, string $langCode): self
     {
-        $data = match ($event->type) {
-            EventType::CHECK_MOVIE => self::handleCheckMovie($event, $langCode),
-            EventType::TIMECODE_USED => self::handleTimecodeUsed($event, $langCode),
+        $movie = match ($event->type) {
+            EventType::CHECK_MOVIE => $event->movie,
+            EventType::TIMECODE_USED => $event->timecode?->movie,
+            EventType::INSTALLED => null,
         };
 
         return new self(
@@ -32,26 +35,12 @@ readonly class EventLogData
             type: $event->type,
             platform: $event->platform,
             deviceToken: $event->device_token,
-            value: $data['value'],
-            description: $data['description'],
+            value: $movie?->id,
+            description: self::resolveMovieTitle($movie?->translations, $langCode),
+            year: $movie?->release_date?->year,
+            path: $movie?->slug ? $movie->path() : null,
             createdAt: $event->created_at,
         );
-    }
-
-    private static function handleCheckMovie(Event $event, string $langCode): array
-    {
-        return [
-            'value' => $event->movie?->id,
-            'description' => self::resolveMovieTitle($event->movie?->translations, $langCode),
-        ];
-    }
-
-    private static function handleTimecodeUsed(Event $event, string $langCode): array
-    {
-        return [
-            'value' => $event->movie?->id,
-            'description' => self::resolveMovieTitle($event->timecode?->movie?->translations, $langCode),
-        ];
     }
 
     private static function resolveMovieTitle($translations, string $langCode): ?string

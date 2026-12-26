@@ -41,11 +41,18 @@ class EventController extends Controller
 
     public function eventLog(Request $request)
     {
-        $validated = $request->validate(['page' => 'nullable|numeric']);
+        $validated = $request->validate([
+            'page' => 'nullable|numeric',
+            'type' => ['nullable', new Enum(EventType::class)],
+            ...$this->filterRules(),
+        ]);
 
         $events = $this->eventService->getLatestPaginated(
             page: $validated['page'] ?? 1,
-            langCode: Language::default()
+            langCode: Language::default(),
+            type: EventType::tryFrom($validated['type'] ?? ''),
+            platform: EventPlatform::tryFrom($validated['platform'] ?? ''),
+            query: $validated['q'] ?? null,
         );
 
         return new SuccessResource([
@@ -53,5 +60,31 @@ class EventController extends Controller
             'last_page' => $events->lastPage(),
             'events' => EventLogResource::collection($events),
         ]);
+    }
+
+    public function statistics(Request $request)
+    {
+        $validated = $request->validate([
+            'timezone' => 'required|timezone:all_with_bc',
+            'days' => 'nullable|integer|between:2,90',
+            ...$this->filterRules(),
+        ]);
+
+        return new SuccessResource([
+            'days' => $this->eventService->getDailyStatistics(
+                timezone: $validated['timezone'],
+                days: (int) ($validated['days'] ?? 14),
+                platform: EventPlatform::tryFrom($validated['platform'] ?? ''),
+                query: $validated['q'] ?? null,
+            ),
+        ]);
+    }
+
+    private function filterRules(): array
+    {
+        return [
+            'platform' => ['nullable', new Enum(EventPlatform::class)],
+            'q' => 'nullable|string|max:100',
+        ];
     }
 }

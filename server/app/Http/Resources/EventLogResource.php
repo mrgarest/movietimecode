@@ -24,6 +24,8 @@ class EventLogResource extends JsonResource
             'device_token' => $this->deviceToken,
             'value' => $this->value,
             'description' => $this->description,
+            'year' => $this->year,
+            'path' => $this->path,
             'created_at' => $this->createdAt?->timestamp
         ];
     }

@@ -112,7 +112,7 @@ export function FilterChip({ active, onClick, children }: { active: boolean, onC
     >{children}</span>;
 }
 
-function FilterSection({ title, children }: { title: string, children: ReactNode }) {
+export function FilterSection({ title, children }: { title: string, children: ReactNode }) {
     return <div className="space-y-3">
         <div className="text-sm font-medium text-foreground">{title}</div>
         <div className="flex flex-wrap gap-2">{children}</div>

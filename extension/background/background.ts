@@ -1,7 +1,7 @@
 import { account } from "@/utils/account";
 import { getAuthorizedUser, login, logoutOldLogin } from "./auth";
+import { eventApi } from "@/api/event";
 import { fetchServer } from "@/api/server";
-import { event } from "@/utils/event";
 import { EventType } from "@/enums/event";
 import { migrateRemovedActions, migrateSettings, settings } from "@/utils/settings";
 import { handleOBSMessage } from "./obs";
@@ -14,12 +14,18 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await migrateSettings();
   // TODO(remove-obs-scene-migration): delete after 5.0.0 is widely installed, see migrateRemovedActions
   await migrateRemovedActions();
-  await account.deviceToken();
+  const deviceToken = await account.deviceToken();
   await logoutOldLogin();
   const installedAt = settings.get("installedAt");
   if (!installedAt) {
     await settings.set({ installedAt: Date.now() });
-    event(EventType.INSTALLED);
+    if (!import.meta.env.DEV) {
+      await eventApi.sendFromBackground({
+        device_token: deviceToken,
+        type: EventType.INSTALLED,
+        platform: "extension",
+      });
+    }
   }
 });
 

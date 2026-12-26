@@ -34,7 +34,10 @@ Route::prefix('dashboard')
             Route::get('/', 'users');
         });
 
-        Route::get('/events', [EventController::class, 'eventLog']);
+        Route::prefix('/events')->controller(EventController::class)->group(function () {
+            Route::get('/', 'eventLog');
+            Route::get('/statistics', 'statistics');
+        });
     });
 
 
