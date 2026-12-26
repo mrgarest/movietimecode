@@ -5,7 +5,7 @@ import { secondsToTime } from "@/utils/format";
 import { settings } from "@/utils/settings";
 import { tagLabel } from "@/utils/tag";
 
-export type DebugScope = "page" | "player" | "censorship" | "obs" | "chatbot" | "hotkey";
+export type DebugScope = "page" | "player" | "censorship" | "obs" | "chatbot" | "twitch" | "hotkey";
 export type DebugLevel = "info" | "success" | "warn" | "error";
 type Params = Record<string, string | number>;
 
@@ -24,7 +24,7 @@ export interface DebugEntry {
 export type ObsErrorKey = "missingData" | "connectFailed" | "noSources" | "lost" | "other";
 
 /** Chat bot disconnect reason. */
-export type ChatbotReason = "disabled" | "stopped" | "noTwitch" | "twitchTokenFailed" | "streamOffline" | "connectFailed" | "closed" | "error";
+export type ChatbotReason = "disabled" | "stopped" | "noTwitch" | "noPermission" | "twitchTokenFailed" | "streamOffline" | "connectFailed" | "closed" | "error";
 
 /**
  * State of the modules shown in the debug console.

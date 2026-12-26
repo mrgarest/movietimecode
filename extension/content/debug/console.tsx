@@ -35,6 +35,7 @@ const SCOPE_TEXT: Record<DebugScope, string> = {
     censorship: "mt:text-yellow-500",
     obs: "mt:text-pink-500",
     chatbot: "mt:text-violet-500",
+    twitch: "mt:text-purple-500",
     hotkey: "mt:text-indigo-500",
 };
 

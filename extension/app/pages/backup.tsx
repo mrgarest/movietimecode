@@ -8,7 +8,7 @@ import { SpinnerFullScreen } from '../components/ui/spinner';
 import { replaceRemovedActions, settings } from '@/utils/settings';
 
 // Fields we do not export/import
-const EXCLUDED_KEYS = ["installedAt", "user", "deviceToken", "obsClient", "debugMode"] as const;
+const EXCLUDED_KEYS = ["installedAt", "user", "grantedTwitchPermissions", "deviceToken", "obsClient", "debugMode"] as const;
 type ExportableSettings = Omit<Settings, typeof EXCLUDED_KEYS[number]>;
 
 /**

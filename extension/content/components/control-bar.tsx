@@ -13,7 +13,7 @@ import { renderSanctionReportDialog } from "./sanction-report/dialog";
 import i18n from "@/lib/i18n";
 import { ErrorCode } from '@/enums/error-code';
 import { TimecodeSegment } from '@/types/timecode';
-import { twitch } from '@/utils/twitch';
+import { changeContentClassification } from '../caesura/content-classification';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { toggleDebugConsole, useDebugMode } from '../debug/console';
@@ -62,10 +62,7 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
 
                 // Handles the removal of content classification
                 if (contentClassifications.length > 0) {
-                    twitch.updateContentClassification({
-                        ids: contentClassifications,
-                        enabled: false
-                    });
+                    changeContentClassification(contentClassifications, false);
                     setContentClassifications([]);
                 }
                 break;
@@ -129,10 +126,7 @@ export const ControlBar = ({ movie, onTurnOffCensorship, onCensorship }: RootPro
 
         // Handles the addition of content classification
         if (data.contentClassifications.length == 0) return;
-        const result = await twitch.updateContentClassification({
-            ids: data.contentClassifications,
-            enabled: true
-        });
+        const result = await changeContentClassification(data.contentClassifications, true);
 
         setContentClassifications(result ? data.contentClassifications : []);
     }

@@ -7,6 +7,7 @@ import { Settings } from "@/types/settings";
 export const DEFAULT_SETTINGS: Settings = {
   installedAt: null,
   user: null,
+  grantedTwitchPermissions: null,
   deviceToken: null,
   timeBuffer: 0,
   blurPower: BlurPower.base,

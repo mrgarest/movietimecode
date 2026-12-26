@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import SettingsCard from '@/app/components/settings-card';
+import PermissionCard from '@/app/components/permission-card';
+import { TwitchPermission } from '@/enums/twitch';
 import i18n from '@/lib/i18n';
 import { Switch } from '../components/ui/switch';
 import { DEFAULT_SETTINGS, settings } from '@/utils/settings';
@@ -32,14 +34,13 @@ export default function TwitchPage() {
                     />
                 </SettingsCard>
                 <hr />
-                <SettingsCard
+                <PermissionCard
+                    permission={TwitchPermission.BROADCAST}
                     title={i18n.t("editTwitchContentClassification")}
-                    description={i18n.t("editTwitchContentClassificationDescription")}>
-                    <Switch
-                        checked={editTwitchContentClassification}
-                        onCheckedChange={settings.sync("editTwitchContentClassification", setEditTwitchContentClassification)}
-                    />
-                </SettingsCard>
+                    description={i18n.t("editTwitchContentClassificationDescription")}
+                    checked={editTwitchContentClassification}
+                    onCheckedChange={settings.sync("editTwitchContentClassification", setEditTwitchContentClassification)}
+                />
             </div>
         </div>
     );

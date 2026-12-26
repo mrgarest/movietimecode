@@ -7,6 +7,7 @@ import { secondsToTime } from "@/utils/format";
 import { settings } from "@/utils/settings";
 import { twitch } from "@/utils/twitch";
 import { twitchApi } from "@/api/twitch";
+import { TwitchPermission } from "@/enums/twitch";
 import { ErrorCode } from "@/enums/error-code";
 import type { PlayerDriver } from "@/types/player";
 import { ChatbotReason, debug, DebugState } from "../debug/store";
@@ -136,6 +137,11 @@ export const createChatbot = ({ user, movie, player, getTime }: {
         if (!user) {
             setStatus("error", "noTwitch");
             debug.warn("chatbot", "chatNoTwitch");
+            return;
+        }
+        if (!twitch.isGranted(TwitchPermission.CHAT)) {
+            setStatus("error", "noPermission");
+            debug.warn("chatbot", "chatNoPermission");
             return;
         }
         if (isTwitchTokenBlocked) return;

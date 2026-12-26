@@ -16,6 +16,7 @@ class UserProvider extends Model
         'access_token',
         'refresh_token',
         'token_expires_at',
+        'scopes',
         'expires_at',
         'created_at',
         'updated_at',
@@ -34,6 +35,7 @@ class UserProvider extends Model
         'access_token' => 'encrypted',
         'refresh_token' => 'encrypted',
         'token_expires_at' => 'datetime',
+        'scopes' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

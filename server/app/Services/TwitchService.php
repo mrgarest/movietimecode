@@ -7,6 +7,7 @@ use App\Clients\TwitchClient;
 use App\DTO\Auth\TwitchAuthData;
 use App\DTO\Twitch\StreamStatusData;
 use App\Enums\TwitchContentClassification;
+use App\Enums\TwitchPermission;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use App\Models\UserProvider;
@@ -95,10 +96,27 @@ class TwitchService
                 'access_token' => $tokens->accessToken,
                 'refresh_token' => $tokens->refreshToken,
                 'token_expires_at' => Carbon::createFromTimestamp($tokens->expiresAt),
+                ...($tokens->scopes !== null ? ['scopes' => $tokens->scopes] : []),
             ]);
         } catch (\Throwable $e) {
             Log::error('Failed to save the Twitch tokens of the user', ['user_id' => $provider->user_id, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * The Twitch permissions granted by the user at the login.
+     *
+     * @return array<TwitchPermission>
+     */
+    public function grantedPermissions(User $user): array
+    {
+        $provider = $user->twitchProvider()->first();
+        if (!$provider?->getRawOriginal('access_token')) return [];
+
+        // The tokens saved before the choice of the permissions have all of them
+        $permissions = $provider->scopes === null ? TwitchPermission::cases() : TwitchPermission::grantedBy($provider->scopes);
+
+        return array_values(array_filter($permissions, fn(TwitchPermission $permission) => !$permission->isBase()));
     }
 
     /**
@@ -119,6 +137,7 @@ class TwitchService
             accessToken: $accessToken,
             refreshToken: $refreshToken,
             expiresAt: $provider->token_expires_at?->timestamp ?? 0,
+            scopes: $provider->scopes,
         );
     }
 

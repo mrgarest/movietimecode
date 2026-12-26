@@ -1,4 +1,5 @@
 import { User } from "@/types/user";
+import { TwitchPermission } from "@/enums/twitch";
 import { settings } from "@/utils/settings";
 import { account } from "@/utils/account";
 import { apiUrl } from "@/api/client";
@@ -82,7 +83,9 @@ const requestToken = async (
 /**
  * Authorization on the site in its window: returns the tokens of the extension.
  */
-const authorize = async (): Promise<TokenResponse | null> => {
+const authorize = async (
+  permission?: TwitchPermission,
+): Promise<TokenResponse | null> => {
   const redirectUri = chrome.identity.getRedirectURL();
   const verifier = randomString(48);
   const state = randomString(16);
@@ -97,6 +100,7 @@ const authorize = async (): Promise<TokenResponse | null> => {
     code_challenge: await codeChallenge(verifier),
     code_challenge_method: "S256",
     prompt: "login",
+    ...(permission ? { twitch_permission: permission } : {}),
   }).toString();
 
   let resultUrl: string | undefined;
@@ -127,21 +131,27 @@ const authorize = async (): Promise<TokenResponse | null> => {
 
 /**
  * Logs the user in via Twitch on the site.
+ * @param permission Twitch permission the user asks for.
  * @returns true if the user is logged in.
  */
-export const login = async (): Promise<boolean> => {
+export const login = async (
+  permission?: TwitchPermission,
+): Promise<boolean> => {
   if (!CLIENT_ID) {
     if (import.meta.env.DEV) console.error("VITE_OAUTH_CLIENT_ID is not set");
     return false;
   }
 
-  const tokens = await authorize();
+  const current = await account.get();
+  const tokens = await authorize(permission);
   if (!tokens) return false;
 
   const { data: me } = await fetchServer(apiUrl("/user"), {
     accessToken: tokens.access_token,
   });
   if (!me?.success) return false;
+  // The user is already logged in with another account: they should log out first
+  if (current && current.id !== me.id) return false;
 
   const user: User = {
     id: me.id,
@@ -152,7 +162,7 @@ export const login = async (): Promise<boolean> => {
     refreshToken: tokens.refresh_token,
     expiresAt: now() + tokens.expires_in,
   };
-  await settings.set({ user });
+  await settings.set({ user, grantedTwitchPermissions: me.twitch_permissions ?? null });
 
   return true;
 };

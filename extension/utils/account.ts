@@ -1,13 +1,15 @@
 import { User } from "@/types/user";
+import { TwitchPermission } from "@/enums/twitch";
 import { settings } from "./settings";
 
 /**
  * Logs the user in via the site (the background script opens the window of the login).
+ * @param permission Twitch permission the user asks for.
  * @returns true if the user is logged in.
  */
-const login = async (): Promise<boolean> => {
+const login = async (permission?: TwitchPermission): Promise<boolean> => {
   try {
-    return (await chrome.runtime.sendMessage({ type: "login" })) === true;
+    return (await chrome.runtime.sendMessage({ type: "login", permission })) === true;
   } catch {
     return false;
   }
@@ -16,7 +18,7 @@ const login = async (): Promise<boolean> => {
 /**
  * Log out of the system.
  */
-const logout = async () => await chrome.storage.local.remove("user");
+const logout = async () => await chrome.storage.local.remove(["user", "grantedTwitchPermissions"]);
 
 /**
  * Receives user data. The access token is refreshed by the background script.

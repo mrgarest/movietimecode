@@ -9,6 +9,7 @@ use Inertia\Inertia;
 
 Route::controller(AuthController::class)->group(function () {
     Route::get('/login', 'login')->name('login');
+    Route::post('/login', 'loginWithPermissions')->name('login.permissions');
     // TODO(remove-legacy-extension-auth): the login of the old versions of the extension, before the OAuth login
     Route::get('/login/extension', 'extension');
     Route::get('/auth/callback', 'callback');

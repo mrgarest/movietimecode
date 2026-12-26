@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import SettingsCard from '@/app/components/settings-card';
+import PermissionCard from '@/app/components/permission-card';
+import { TwitchPermission } from '@/enums/twitch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select"
 import i18n from '@/lib/i18n';
 import { Button } from '../components/ui/button';
@@ -71,14 +72,13 @@ export default function ChatbotPage() {
                 </div>
             </div>
             <div className="space-y-4">
-                <SettingsCard
+                <PermissionCard
+                    permission={TwitchPermission.CHAT}
                     title={i18n.t("enableChatbot")}
-                    description={i18n.t("enableChatbotDescription")}>
-                    <Switch
-                        checked={chatbotEnabled}
-                        onCheckedChange={settings.sync("chatbotEnabled", setChatbotEnabled)}
-                    />
-                </SettingsCard>
+                    description={i18n.t("enableChatbotDescription")}
+                    checked={chatbotEnabled}
+                    onCheckedChange={settings.sync("chatbotEnabled", setChatbotEnabled)}
+                />
                 <hr />
             </div>
             <div className="space-y-4">

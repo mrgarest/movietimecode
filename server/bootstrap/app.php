@@ -5,6 +5,7 @@ use App\Exceptions\ApiExceptionHandler;
 use App\Http\Middleware\CheckDeactivated;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PromptExtensionLogin;
 use App\Http\Middleware\SiteOnly;
 use App\Http\Resources\ErrorResource;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'site_only' => SiteOnly::class,
         ]);
         $middleware->web(append: [
+            PromptExtensionLogin::class,
             HandleInertiaRequests::class,
             CreateFreshApiToken::class,
         ]);

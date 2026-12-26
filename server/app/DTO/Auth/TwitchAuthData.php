@@ -10,6 +10,8 @@ readonly class TwitchAuthData
         public string $accessToken,
         public string $refreshToken,
         public int $expiresAt,
+        /** @var array<string>|null The granted scopes, null if they are not known */
+        public ?array $scopes = null,
     ) {}
 
     /**
@@ -33,7 +35,8 @@ readonly class TwitchAuthData
         return new self(
             accessToken: $data['access_token'],
             refreshToken: $data['refresh_token'],
-            expiresAt: Carbon::now()->addSeconds($data['expires_in'])->timestamp
+            expiresAt: Carbon::now()->addSeconds($data['expires_in'])->timestamp,
+            scopes: $data['scope'] ?? null,
         );
     }
 
@@ -46,7 +49,8 @@ readonly class TwitchAuthData
         return new self(
             accessToken: $socialite->token,
             refreshToken: $socialite->refreshToken,
-            expiresAt: $socialite->expiresIn ? Carbon::now()->addSeconds($socialite->expiresIn)->timestamp : 0
+            expiresAt: $socialite->expiresIn ? Carbon::now()->addSeconds($socialite->expiresIn)->timestamp : 0,
+            scopes: array_values(array_filter($socialite->approvedScopes ?? [])),
         );
     }
 

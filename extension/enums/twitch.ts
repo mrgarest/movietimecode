@@ -4,5 +4,10 @@ export enum TwitchContentClassification {
   PROFANITY_VULGARITY = 102,
   SEXUAL_THEMES = 103,
   VIOLENT_GRAPHIC = 104,
-  POLITICS_AND_SENSITIVE_SOCIAL_ISSUES = 105
+  POLITICS_AND_SENSITIVE_SOCIAL_ISSUES = 105,
+}
+
+export enum TwitchPermission {
+  CHAT = "chat",
+  BROADCAST = "broadcast",
 }

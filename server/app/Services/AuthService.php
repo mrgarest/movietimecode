@@ -8,6 +8,7 @@ use App\DTO\Auth\TwitchAuthData;
 use App\Enums\AuthProvider;
 use App\Enums\RoleId;
 use App\Enums\TokenScope;
+use App\Enums\TwitchPermission;
 use App\Exceptions\ApiException;
 use App\Models\ExpansionAuth;
 use App\Models\User;
@@ -32,23 +33,30 @@ class AuthService
     public const TARGET_EXTENSION = 'extension';
     public const TARGET_SERVER = 'server';
 
+    /** 
+     * Whether the Twitch tokens should be saved on the server for the Twitch features, or only used for the login.
+     */
+    private const SESSION_SAVE_TOKENS_KEY = 'login_save_twitch_tokens';
+
     /**
      * Redirect the user of the application to the provider's authentication screen.
      *
      * @param string $target
+     * @param array<TwitchPermission>|null $permissions
      * @return RedirectResponse
      */
-    public function login(string $target): RedirectResponse
+    public function login(string $target, ?array $permissions = null): RedirectResponse
     {
         // TODO(remove-legacy-extension-auth): the target is needed only while the old versions of the extension log in here
-        session([self::SESSION_TARGET_KEY => $target]);
+        session([
+            self::SESSION_TARGET_KEY => $target,
+            self::SESSION_SAVE_TOKENS_KEY => $permissions !== null,
+        ]);
 
         /** @var TwitchProvider $driver */
         $driver = Socialite::driver(AuthProvider::TWITCH->value);
 
-        $scopes = ['user:read:email', 'chat:edit', 'chat:read', 'channel:manage:broadcast'];
-
-        return $driver->scopes($scopes)->redirect();
+        return $driver->setScopes(TwitchPermission::scopesOf($permissions ?? []))->redirect();
     }
 
     /**
@@ -61,6 +69,7 @@ class AuthService
         $provider = AuthProvider::TWITCH;
         // TODO(remove-legacy-extension-auth): see SESSION_TARGET_KEY
         $target = session()->pull(self::SESSION_TARGET_KEY, null);
+        $saveTokens = session()->pull(self::SESSION_SAVE_TOKENS_KEY, false);
 
         try {
             $socialite = Socialite::driver($provider->value)->user();
@@ -165,7 +174,7 @@ class AuthService
                 );
             });
 
-            if ($data->success) $this->saveTwitchTokens($provider, $socialite);
+            if ($data->success && $saveTokens) $this->saveTwitchTokens($provider, $socialite);
 
             return $data;
         } catch (\Throwable $ex) {

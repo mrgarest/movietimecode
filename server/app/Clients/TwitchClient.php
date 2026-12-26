@@ -51,7 +51,7 @@ class TwitchClient
                 ? ApiException::missingScope($data['message']) : ApiException::accessTokenInvalid(),
             403 => ApiException::forbidden(),
             404 => ApiException::notFound(),
-            default => ApiException::badRequest($data['message'] ?? 'Unknown error'),
+            default => ApiException::badRequest(['message' => $data['message'] ?? 'Unknown error']),
         };
     }
 

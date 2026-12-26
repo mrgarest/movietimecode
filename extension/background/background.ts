@@ -48,7 +48,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case "fetchData":
       return fetchData(message, sendResponse);
     case "login":
-      login()
+      login(message.permission)
         .then(sendResponse)
         .catch(() => sendResponse(false));
       return true;

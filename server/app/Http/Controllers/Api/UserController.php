@@ -5,12 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SuccessResource;
 use App\Http\Resources\Users\UsersResource;
+use App\Services\TwitchService;
 use App\Services\UserService;
 use Illuminate\Http\Request;
 
 class UserController extends Controller
 {
-    public function me(Request $request)
+    public function me(Request $request, TwitchService $twitchService)
     {
         $user = $request->user();
 
@@ -18,7 +19,8 @@ class UserController extends Controller
             'id' => $user->id,
             'role_id' => $user->role_id->value,
             'username' => $user->username,
-            'picture' => $user->picture
+            'picture' => $user->picture,
+            'twitch_permissions' => $twitchService->grantedPermissions($user),
         ]);
     }
 
