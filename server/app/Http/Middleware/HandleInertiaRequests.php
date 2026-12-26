@@ -42,6 +42,7 @@ class HandleInertiaRequests extends Middleware
                     'id' => $request->user()->id,
                     'username' => $request->user()->username,
                     'picture' => $request->user()->picture,
+                    'is_admin' => $request->user()->isAdmin(),
                 ] : null,
             ],
         ];

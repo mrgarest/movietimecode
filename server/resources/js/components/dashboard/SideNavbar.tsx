@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useTranslation } from 'react-i18next';
-import { ClockFading, Home, LogOut, ScrollText, UsersRound, VideoOff } from "lucide-react";
+import { ClockFading, Globe, Home, LogOut, ScrollText, UsersRound, VideoOff } from "lucide-react";
 import { useMobileMenu } from "@/hooks/useMobileMenu";
 import Hamburger from "hamburger-react";
 import { Link, usePage } from "@inertiajs/react";
@@ -60,6 +60,12 @@ export default function SideNavbar() {
                             {item.text}
                         </Link>
                     ))}
+                    <Link
+                        href="/"
+                        className="flex items-center gap-2 px-3 py-2 font-medium rounded-md text-sm select-none cursor-pointer hover:bg-primary/10">
+                        <Globe size={16} />
+                        {t('toSite')}
+                    </Link>
                     <a
                         href="/logout"
                         className="flex items-center gap-2 px-3 py-2 font-medium rounded-md text-sm select-none cursor-pointer hover:bg-primary/10">
