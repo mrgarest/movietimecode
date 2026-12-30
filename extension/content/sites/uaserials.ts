@@ -43,7 +43,7 @@ const getPlayer = async (): Promise<PlayerDriver | undefined> => {
 /**
  * Puts the control bar under the player.
  */
-const mountControlBar = (root: HTMLElement): boolean => {
+export const mountControlBar = (root: HTMLElement): boolean => {
   const container = document.querySelector<HTMLElement>(".fplayer.tabs-box.sect");
   container?.after(root);
   return !!container;
@@ -52,7 +52,7 @@ const mountControlBar = (root: HTMLElement): boolean => {
 /**
  * Movie from the page.
  */
-const getMovie = (): SiteMovie => ({
+export const getMovie = (): SiteMovie => ({
   title: getText(".short-header .short-title .oname_ua"),
   originalTitle: getText(".short-header .oname"),
   year: findYear(YEAR_LINK, /\/year\/(\d+)\//i),

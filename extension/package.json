@@ -1,7 +1,7 @@
 {
     "name": "movietimecode",
     "private": true,
-    "version": "6.1.0",
+    "version": "6.1.1",
     "type": "module",
     "scripts": {
         "lint": "eslint .",
@@ -10,11 +10,13 @@
         "build:main": "vite build --config vite.config.ts",
         "build:content": "TARGET=content vite build --config vite.config.scripts.ts",
         "build:post": "TARGET=post vite build --config vite.config.scripts.ts",
+        "build:bridge": "TARGET=bridge vite build --config vite.config.scripts.ts",
         "build:background": "TARGET=background vite build --config vite.config.scripts.ts",
-        "build": "run-s typecheck build:main build:content build:post build:background",
+        "build": "run-s typecheck build:main build:content build:post build:bridge build:background",
         "dev:main": "NODE_ENV=development vite build --watch --mode development --config vite.config.ts",
         "dev:content": "NODE_ENV=development TARGET=content vite build --watch --mode development --config vite.config.scripts.ts",
         "dev:post": "NODE_ENV=development TARGET=post vite build --watch --mode development --config vite.config.scripts.ts",
+        "dev:bridge": "NODE_ENV=development TARGET=bridge vite build --watch --mode development --config vite.config.scripts.ts",
         "dev:background": "NODE_ENV=development TARGET=background vite build --watch --mode development --config vite.config.scripts.ts",
         "dev": "run-s clean && run-p dev:*"
     },

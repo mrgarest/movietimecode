@@ -1,6 +1,6 @@
 import type { Manifest } from "webextension-polyfill-ts";
 import pkg from "./package.json";
-import { SITE_DOMAINS } from "./content/sites/domains";
+import { PLAYERJS_BRIDGE_PATTERNS, SITE_DOMAINS } from "./content/sites/domains";
 
 // Sites with players where the content script works, with their subdomains
 const sitePatterns = Object.values(SITE_DOMAINS).map(
@@ -56,6 +56,13 @@ export default function getManifest(
         js: ["assets/caesura.js"],
         css: ["assets/content.css"],
         run_at: "document_start",
+      },
+      {
+        matches: [...PLAYERJS_BRIDGE_PATTERNS],
+        js: ["assets/playerjs-bridge.js"],
+        run_at: "document_start",
+        all_frames: true,
+        world: "MAIN",
       },
       {
         matches: [`${siteHost}/*`, ...(isDev ? ["*://localhost/*"] : [])],

@@ -37,6 +37,11 @@ const targets: Record<string, Target> = {
         name: "post-command",
         format: "iife",
     },
+    bridge: {
+        input: "content/players/playerjs-bridge.ts",
+        name: "playerjs-bridge",
+        format: "iife",
+    },
     background: {
         input: "background/background.ts",
         name: "background",
