@@ -4,6 +4,7 @@
  */
 export const SITE_DOMAINS = {
   uakino: "uakino.best",
+  uakinoTop: "uakino.top",
   uaserials: "uaserials.com",
   uaserialsMy: "uaserials.my",
   uafix: "uafix.net",

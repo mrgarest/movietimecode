@@ -16,6 +16,7 @@ const findPlayer = async (): Promise<HTMLIFrameElement | undefined> => {
   }
   return waitForElement<HTMLIFrameElement>(
     ".movie-right .players-section .playlists-ajax iframe#playerfr",
+    { timeout: Infinity, interval: 300 },
   ).catch(() => undefined);
 };
 

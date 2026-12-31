@@ -8,6 +8,7 @@ import { uaserialsMyDriver } from "./uaserials-my";
 // Every site of SITE_DOMAINS must have a driver
 const drivers: Record<SiteID, SiteDriver> = {
   uakino: uakinoDriver,
+  uakinoTop: uakinoDriver,
   uaserials: uaserialsDriver,
   uaserialsMy: uaserialsMyDriver,
   uafix: uafixDriver,

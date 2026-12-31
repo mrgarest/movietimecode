@@ -3,6 +3,7 @@
  */
 export const SUPPORTED_SITES = [
     "uakino.best",
+    "uakino.top",
     "uaserials.com",
     "uaserials.my",
     "uafix.net",

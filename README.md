@@ -2,7 +2,7 @@
 
 Це [розширення](https://chromewebstore.google.com/detail/oicfghfgplgplodmidellkbfoachacjb) допоможе вам автоматично приховувати небажані сцени під час трансляцій фільмів і серіалів на Twitch, щоб уникнути порушень правил платформи *(але це не точно* 😅 *)*.
 
-**Наразі розширення працює лише на сайтах uakino.best, uaserials.com, uaserials.my та uafix.net.**
+**Наразі розширення працює лише на сайтах uakino.top, uaserials.com, uaserials.my та uafix.net.**
 
 ## Як працює цензурування?
 
