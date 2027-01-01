@@ -55,6 +55,14 @@ export default function FaqPage() {
                         { type: "image", src: "images/faq/ws-obsstudio.webp", alt: "OBS" },
                         { type: "image", src: "images/faq/ws-streamlabs.webp", alt: "Streamlabs" }
                     ]
+                },
+                {
+                    value: "why-extension-disabled",
+                    title: t('faqItems.whyExtensionDisabled.title'),
+                    content: [
+                        { type: "text", value: t('faqItems.whyExtensionDisabled.content.0') },
+                        { type: "text", value: t('faqItems.whyExtensionDisabled.content.1') }
+                    ]
                 }
             ]
         },

@@ -3,11 +3,19 @@ import { AccordionContent } from "./ui/accordion"
 import { FaqItem } from "@/types/faq"
 import ModalImage from "react-modal-image"
 
+/**
+ * Renders the text, the parts in `backticks` are highlighted and selected with one click.
+ * @param text
+ */
+const renderText = (text: string) => text.split("`").map((part, i) => i % 2 === 1
+    ? <code key={i} className="px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-mono text-[0.9em] break-all select-all">{part}</code>
+    : part);
+
 export default function AccordionFaqContent({ item }: { item: FaqItem }) {
     return (
         <AccordionContent className={cn("sm:text-base", item.content.length > 0 && "space-y-4")}>{item.content.map((content, i) => {
             if (content.type === "text") {
-                return <p key={`${item.value}-${i}`}>{content.value}</p>
+                return <p key={`${item.value}-${i}`}>{renderText(content.value)}</p>
             }
 
             if (content.type === "image") {
